@@ -314,6 +314,8 @@
                                         <span class="text-[11px] text-gray-400">Rp</span>
                                         <input type="number" min="0" step="any" inputmode="numeric"
                                             :value="item.unit_price"
+                                            @focus="$event.target.select()"
+                                            @click="$event.target.select()"
                                             @change="setUnitPriceFromInput(index, $event.target.value)"
                                             @blur="setUnitPriceFromInput(index, $event.target.value)"
                                             class="w-24 h-7 text-xs font-bold text-right rounded border border-sky-300 bg-sky-50 text-sky-800 focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-none">
