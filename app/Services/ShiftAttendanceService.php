@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\CashSession;
+use App\Models\Outlet;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -50,6 +51,47 @@ class ShiftAttendanceService
             $query->whereDate('clock_in', today())
                 ->orWhere(fn ($query) => $query->where('clock_in', '>=', $start)->whereNull('clock_out'));
         });
+    }
+
+    /**
+     * Alasan kasir belum boleh buka shift di outlet ini, atau null kalau boleh.
+     * Admin dikecualikan supaya outlet tetap bisa dibuka saat kasir tidak bisa absen.
+     */
+    public function openingBlockReason(User $cashier, ?Outlet $outlet): ?string
+    {
+        if (!$outlet?->require_attendance_before_open || $cashier->hasRole(['admin', 'manager', 'superadmin'])) {
+            return null;
+        }
+
+        // Absensi kemarin hanya berlaku untuk shift lewat tengah malam yang belum
+        // selesai. Lupa check-out kemarin tidak boleh dihitung sebagai hadir hari ini.
+        $isPresent = Attendance::query()->with('shift')
+            ->where('user_id', $cashier->id)
+            ->where('outlet_id', $outlet->id)
+            ->whereNull('clock_out')
+            ->whereBetween('clock_in', [today()->subDay(), now()])
+            ->get()
+            ->contains(fn (Attendance $attendance) => $attendance->clock_in->isToday()
+                || ($attendance->shift?->is_overnight && now()->lte($attendance->shift->endFor($attendance->clock_in))));
+
+        if ($isPresent) {
+            return null;
+        }
+
+        return $cashier->attendance_pin
+            ? 'Anda belum absen masuk hari ini di outlet ini. Absen dulu, lalu buka shift.'
+            : 'PIN absensi Anda belum diatur. Minta admin mengatur PIN, lalu absen sebelum buka shift.';
+    }
+
+    /**
+     * Absensi masuk hari ini di outlet, untuk pengingat di layar buka shift.
+     */
+    public function clockedInToday(Outlet $outlet): Collection
+    {
+        return Attendance::query()->with('user:id,name')
+            ->where('outlet_id', $outlet->id)
+            ->whereBetween('clock_in', [today(), now()])
+            ->orderBy('clock_in')->get();
     }
 
     public function assertCanClose(CashSession $session): void

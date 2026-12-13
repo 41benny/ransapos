@@ -43,9 +43,11 @@ class OutletController extends Controller
             'tax_rate' => 'required|numeric|min:0|max:100',
             'service_charge_rate' => 'required|numeric|min:0|max:100',
             'is_active' => 'nullable|boolean',
+            'require_attendance_before_open' => 'nullable|boolean',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['require_attendance_before_open'] = $request->boolean('require_attendance_before_open');
 
         Outlet::create($validated);
 
@@ -91,9 +93,11 @@ class OutletController extends Controller
             'tax_rate' => 'required|numeric|min:0|max:100',
             'service_charge_rate' => 'required|numeric|min:0|max:100',
             'is_active' => 'nullable|boolean',
+            'require_attendance_before_open' => 'nullable|boolean',
         ]);
 
         $validated['is_active'] = $request->boolean('is_active');
+        $validated['require_attendance_before_open'] = $request->boolean('require_attendance_before_open');
 
         $outlet->update($validated);
 

@@ -19,12 +19,14 @@ class Outlet extends Model
         'receipt_header',
         'receipt_footer',
         'is_active',
+        'require_attendance_before_open',
         'tax_rate',
         'service_charge_rate',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'require_attendance_before_open' => 'boolean',
         'tax_rate' => 'decimal:2',
         'service_charge_rate' => 'decimal:2',
     ];

@@ -65,12 +65,20 @@ class CashSessionController extends Controller
         $canOverrideOpening = auth()->user()->hasPermission('pos.session.override_opening')
             || auth()->user()->hasRole(['admin', 'manager', 'superadmin']);
 
+        $shiftAttendance = app(\App\Services\ShiftAttendanceService::class);
+        $attendanceBlock = $shiftAttendance->openingBlockReason(auth()->user(), $userOutlet);
+        $clockedInToday = $userOutlet?->require_attendance_before_open
+            ? $shiftAttendance->clockedInToday($userOutlet)
+            : null;
+
         return view('pos.sessions.open', compact(
             'userOutlet',
             'packagingItems',
             'packagingDefaults',
             'suggestedOpening',
-            'canOverrideOpening'
+            'canOverrideOpening',
+            'attendanceBlock',
+            'clockedInToday'
         ));
     }
 

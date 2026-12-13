@@ -211,6 +211,21 @@
                     </label>
                     <p class="mt-1 text-xs text-gray-500">Outlet nonaktif tidak akan muncul di POS</p>
                 </div>
+
+                <!-- Wajib absen sebelum buka shift -->
+                <div>
+                    <label class="flex items-center cursor-pointer">
+                        <input
+                            type="checkbox"
+                            name="require_attendance_before_open"
+                            value="1"
+                            {{ old('require_attendance_before_open', $outlet->require_attendance_before_open) ? 'checked' : '' }}
+                            class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                        >
+                        <span class="ml-3 text-sm text-gray-700">Kasir wajib absen masuk sebelum buka shift</span>
+                    </label>
+                    <p class="mt-1 text-xs text-gray-500">Pastikan setiap kasir sudah punya PIN absensi dan jadwal shift tersedia untuk hari kerja maupun akhir pekan.</p>
+                </div>
             </div>
 
             <!-- Footer Actions -->

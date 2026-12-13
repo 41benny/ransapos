@@ -29,7 +29,25 @@
             <!-- Form -->
             <form action="{{ route('pos.sessions.store') }}" method="POST" class="space-y-6">
                 @csrf
-                
+
+                @if($attendanceBlock)
+                    <div class="p-4 rounded-xl border border-amber-500/50 bg-amber-500/10 text-sm text-amber-200" role="alert">
+                        {{ $attendanceBlock }}
+                    </div>
+                @endif
+
+                @if($clockedInToday !== null)
+                    <div class="p-4 rounded-xl border border-gray-600 bg-gray-900/40">
+                        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Sudah absen masuk hari ini</p>
+                        @forelse($clockedInToday as $attendance)
+                            <p class="text-sm text-gray-200">{{ $attendance->user?->name ?? 'Karyawan #' . $attendance->user_id }} &middot; {{ $attendance->clock_in->format('H:i') }}</p>
+                        @empty
+                            <p class="text-sm text-gray-500">Belum ada yang absen.</p>
+                        @endforelse
+                        <p class="mt-2 text-xs text-gray-500">Ingatkan tim opening yang belum ada di daftar ini.</p>
+                    </div>
+                @endif
+
                 <!-- Outlet (Fixed) -->
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Outlet</label>
@@ -191,10 +209,17 @@
                        class="flex-1 px-6 py-3.5 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-xl font-semibold text-center transition focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-gray-900">
                         Batal
                     </a>
+                    @if($attendanceBlock)
+                    <a href="{{ route('pos.attendance.index') }}"
+                       class="flex-1 px-6 py-3.5 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-xl font-bold text-center transition focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-gray-900">
+                        Absen Dulu
+                    </a>
+                    @else
                     <button type="submit" 
                             class="flex-1 px-6 py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-indigo-500/30 transition transform hover:-translate-y-0.5 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-900">
                         Buka Shift
                     </button>
+                    @endif
                 </div>
             </form>
         </div>

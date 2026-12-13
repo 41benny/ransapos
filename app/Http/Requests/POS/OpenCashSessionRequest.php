@@ -3,8 +3,10 @@
 namespace App\Http\Requests\POS;
 
 use App\Models\CashSession;
+use App\Models\Outlet;
 use App\Services\CashSessionService;
 use App\Services\PosDrawerExpenseService;
+use App\Services\ShiftAttendanceService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -71,7 +73,25 @@ class OpenCashSessionRequest extends FormRequest
             }
 
             $this->validateOpeningBalanceChain($validator);
+            $this->validateCashierAttendance($validator);
         });
+    }
+
+    private function validateCashierAttendance(Validator $validator): void
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return;
+        }
+
+        // Outlet milik kasir didahulukan supaya aturan tidak bisa dilewati dengan
+        // mengirim outlet_id outlet lain yang saklarnya mati.
+        $outlet = $user->outlet ?? Outlet::find($this->outlet_id);
+        $reason = app(ShiftAttendanceService::class)->openingBlockReason($user, $outlet);
+
+        if ($reason !== null) {
+            $validator->errors()->add('attendance', $reason);
+        }
     }
 
     /**
