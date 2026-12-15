@@ -54,8 +54,11 @@ class ShiftAttendanceService
     }
 
     /**
-     * Alasan kasir belum boleh buka shift di outlet ini, atau null kalau boleh.
-     * Admin dikecualikan supaya outlet tetap bisa dibuka saat kasir tidak bisa absen.
+     * Alasan shift belum boleh dibuka di outlet ini, atau null kalau boleh.
+     *
+     * Syaratnya minimal satu karyawan sudah absen masuk di outlet, BUKAN akun yang
+     * login: outlet memakai akun kasir bersama, sedangkan karyawan absen atas nama
+     * sendiri lewat PIN. Admin dikecualikan supaya outlet tetap bisa dibuka darurat.
      */
     public function openingBlockReason(User $cashier, ?Outlet $outlet): ?string
     {
@@ -66,7 +69,6 @@ class ShiftAttendanceService
         // Absensi kemarin hanya berlaku untuk shift lewat tengah malam yang belum
         // selesai. Lupa check-out kemarin tidak boleh dihitung sebagai hadir hari ini.
         $isPresent = Attendance::query()->with('shift')
-            ->where('user_id', $cashier->id)
             ->where('outlet_id', $outlet->id)
             ->whereNull('clock_out')
             ->whereBetween('clock_in', [today()->subDay(), now()])
@@ -78,13 +80,11 @@ class ShiftAttendanceService
             return null;
         }
 
-        return $cashier->attendance_pin
-            ? 'Anda belum absen masuk hari ini di outlet ini. Absen dulu, lalu buka shift.'
-            : 'PIN absensi Anda belum diatur. Minta admin mengatur PIN, lalu absen sebelum buka shift.';
+        return 'Belum ada karyawan yang absen masuk hari ini di outlet ini. Absen dulu, lalu buka shift.';
     }
 
     /**
-     * Absensi masuk hari ini di outlet, untuk pengingat di layar buka shift.
+     * Absensi masuk hari ini di outlet, untuk pengingat di layar buka shift dan kasir.
      */
     public function clockedInToday(Outlet $outlet): Collection
     {

@@ -2,6 +2,8 @@
 
 @section('content')
 <div id="dashboardApp" v-cloak>
+    @include('pos.partials.attendance-strip', ['stripClass' => 'mb-4 px-4 py-2 rounded-xl border border-gray-200 bg-white shadow-sm'])
+
     {{-- Kitchen Display Link (Preserved from original) --}}
     @if(auth()->user()->hasRole(['admin', 'manager', 'kitchen']))
         <div class="flex justify-end mb-4">

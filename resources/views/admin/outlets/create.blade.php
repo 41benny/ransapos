@@ -223,9 +223,9 @@
                             {{ old('require_attendance_before_open') ? 'checked' : '' }}
                             class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                         >
-                        <span class="ml-3 text-sm text-gray-700">Kasir wajib absen masuk sebelum buka shift</span>
+                        <span class="ml-3 text-sm text-gray-700">Minimal satu karyawan wajib absen masuk sebelum buka shift</span>
                     </label>
-                    <p class="mt-1 text-xs text-gray-500">Pastikan setiap kasir sudah punya PIN absensi dan jadwal shift tersedia untuk hari kerja maupun akhir pekan.</p>
+                    <p class="mt-1 text-xs text-gray-500">Pengingat daftar yang sudah absen juga tampil di dashboard dan layar kasir. Pastikan karyawan punya PIN absensi dan jadwal shift tersedia untuk hari kerja maupun akhir pekan.</p>
                 </div>
             </div>
 

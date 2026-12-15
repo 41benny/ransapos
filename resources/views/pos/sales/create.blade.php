@@ -77,6 +77,8 @@
                 </div>
             </div>
 
+            @include('pos.partials.attendance-strip', ['stripClass' => 'flex-none px-6 py-2 border-b border-gray-200'])
+
             <!-- Categories & Filters -->
             <div
                 class="flex-none px-6 py-4 overflow-x-auto scrollbar-hide flex gap-3 bg-background-light/50 backdrop-blur-sm sticky top-0 z-10">

@@ -67,21 +67,25 @@ class ShiftAttendanceOpeningTest extends TestCase
         $this->assertSame(1, CashSession::count());
     }
 
-    public function test_cashier_must_clock_in_before_opening_a_shift(): void
+    public function test_shared_cashier_can_open_once_any_employee_has_clocked_in(): void
     {
-        $colleague = User::factory()->create(['name' => 'Sari Dapur', 'outlet_id' => $this->outlet->id]);
-        $this->attendance([], $colleague);
+        $employee = User::factory()->create([
+            'name' => 'Sari Dapur', 'outlet_id' => $this->outlet->id,
+            'attendance_pin' => Hash::make('654321'), 'is_active' => true,
+        ]);
 
         $this->get(route('pos.sessions.open'))->assertSuccessful()
-            ->assertSee('Anda belum absen masuk hari ini')->assertSee('Absen Dulu')
-            ->assertSee('Sari Dapur')->assertDontSee('Buka Shift</button>', false);
+            ->assertSee('Belum ada karyawan yang absen masuk')->assertSee('Absen Dulu')
+            ->assertDontSee('Buka Shift</button>', false);
         $this->assertBlocked($this->openShift());
 
+        // Karyawan absen atas nama sendiri lewat akun kasir bersama.
         $this->post(route('pos.attendance.clock-in'), [
-            'employee_id' => $this->cashier->id, 'pin' => '123456', 'shift_id' => $this->shift->id,
+            'employee_id' => $employee->id, 'pin' => '654321', 'shift_id' => $this->shift->id,
         ])->assertSessionHas('success');
 
-        $this->get(route('pos.sessions.open'))->assertSuccessful()->assertDontSee('Absen Dulu');
+        $this->get(route('pos.sessions.open'))->assertSuccessful()
+            ->assertDontSee('Absen Dulu')->assertSee('Sari Dapur');
         $this->assertOpened($this->openShift());
     }
 
@@ -108,11 +112,24 @@ class ShiftAttendanceOpeningTest extends TestCase
         $this->assertBlocked($this->openShift(Outlet::factory()->create()->id));
     }
 
-    public function test_cashier_without_pin_is_told_to_ask_the_admin(): void
+    public function test_dashboard_reminds_who_has_clocked_in_today(): void
     {
-        $this->cashier->update(['attendance_pin' => null]);
+        $this->get(route('pos.dashboard'))->assertSuccessful()
+            ->assertSee('data-attendance-strip', false)->assertSee('belum ada');
 
-        $this->get(route('pos.sessions.open'))->assertSee('PIN absensi Anda belum diatur');
+        $this->attendance([], User::factory()->create(['name' => 'Erika', 'outlet_id' => $this->outlet->id]));
+        $this->attendance(['clock_in' => today()->subDay()->setTime(9, 0)],
+            User::factory()->create(['name' => 'Kemarin Saja', 'outlet_id' => $this->outlet->id]));
+
+        $this->get(route('pos.dashboard'))->assertSuccessful()
+            ->assertSee('Erika 08:00')->assertDontSee('Kemarin Saja');
+        $this->get(route('pos.sales.create'))->assertSuccessful()
+            ->assertSee('data-attendance-strip', false)->assertSee('Erika 08:00');
+
+        $this->outlet->update(['require_attendance_before_open' => false]);
+        $this->cashier->unsetRelation('outlet');
+        $this->get(route('pos.dashboard'))->assertSuccessful()
+            ->assertDontSee('data-attendance-strip', false);
     }
 
     public function test_outlet_with_the_switch_off_is_unaffected(): void
