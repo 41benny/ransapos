@@ -157,11 +157,12 @@ data class CloseShiftPaymentStat(
     val total: Double
 )
 
-/** Penjualan shift per jenis: di kasir (Regular) atau aplikasi online (GoFood, dll). */
+/** Penjualan shift per jenis (Reguler, Go-Food, dll) beserta metode bayarnya. */
 data class ShiftSalesTypeStat(
     val name: String,
     val count: Int,
-    val total: Double
+    val total: Double,
+    val payments: List<CloseShiftPaymentStat>
 )
 
 data class CloseShiftPendingClockOut(
@@ -760,21 +761,24 @@ object PosJsonParser {
         )
     }
 
+    private fun parsePaymentStats(rows: JSONArray?): List<CloseShiftPaymentStat> = rows.toList { s ->
+        CloseShiftPaymentStat(
+            name = s.optString("name", "Metode"),
+            count = s.optInt("count", 0),
+            total = s.optDouble("total", 0.0)
+        )
+    }
+
     fun parseCloseShiftContext(obj: JSONObject, fallbackDrawerEnabled: Boolean = false): CloseShiftContextData? {
         val sessionObj = obj.optJSONObject("session") ?: return null
         val session = parseSession(sessionObj)
-        val paymentStats = obj.optJSONArray("payment_stats").toList { s ->
-            CloseShiftPaymentStat(
-                name = s.optString("name", "Metode"),
-                count = s.optInt("count", 0),
-                total = s.optDouble("total", 0.0)
-            )
-        }
+        val paymentStats = parsePaymentStats(obj.optJSONArray("payment_stats"))
         val salesTypeStats = obj.optJSONArray("sales_type_stats").toList { s ->
             ShiftSalesTypeStat(
                 name = s.optString("name", "-"),
                 count = s.optInt("count", 0),
-                total = s.optDouble("total", 0.0)
+                total = s.optDouble("total", 0.0),
+                payments = parsePaymentStats(s.optJSONArray("payments"))
             )
         }
         val drawerExpenses = obj.optJSONArray("drawer_expenses").toList { r ->

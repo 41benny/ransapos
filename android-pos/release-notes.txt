@@ -1,1 +1,1 @@
-Rincian penjualan di Shift & Kas lebih ringkas: baris Total Online dihapus.
+Shift & Kas: jenis penjualan sekarang sejajar dengan metode pembayarannya.

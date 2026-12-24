@@ -90,13 +90,14 @@ class ShiftController extends NativePosController
             ->where('status', 'completed')
             ->with('payments.paymentMethod')]);
 
-        $paymentStats = $session->sales->flatMap->payments
+        $byMethod = fn ($sales) => $sales->flatMap->payments
             ->groupBy(fn ($payment) => $payment->paymentMethod?->name ?? 'Unknown')
             ->map(fn ($payments, $name) => [
                 'name' => (string) $name,
                 'count' => $payments->count(),
                 'total' => (float) $payments->sum('amount'),
-            ])->values();
+            ]);
+        $paymentStats = $byMethod($session->sales)->values();
         // Kode bisa huruf besar (GO_FOOD) atau kecil (gofood), tergantung data outlet.
         $salesTypes = SalesType::query()->get()->keyBy(fn (SalesType $type) => strtolower($type->code));
         $salesTypeStats = $session->sales
@@ -107,6 +108,7 @@ class ShiftController extends NativePosController
                 'is_online' => (bool) $salesTypes->get($code)?->isOnline(),
                 'count' => $sales->count(),
                 'total' => (float) $sales->sum('total_amount'),
+                'payments' => $byMethod($sales)->sortByDesc('total')->values(),
             ])->sortByDesc('total')->values();
         $transactions = $session->sales->count();
 

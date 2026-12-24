@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.ransapos.pos.CloseShiftContextData
+import id.ransapos.pos.CloseShiftPaymentStat
 import id.ransapos.pos.PosUiKit
+import id.ransapos.pos.ShiftSalesTypeStat
 import java.util.Locale
 
 internal const val PACKAGING_TAB = 6
@@ -428,27 +432,41 @@ private fun ShiftSalesCard(summary: CloseShiftContextData) {
 
             if (summary.transactionsCount > 0) {
                 Spacer(Modifier.height(12.dp))
-                BoxWithConstraints {
-                    val types: @Composable (Modifier) -> Unit = { modifier ->
-                        SalesBreakdown("Jenis Penjualan", modifier) {
-                            summary.salesTypeStats.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
+                ShiftSalesTable(summary.salesTypeStats)
+            }
+        }
+    }
+}
+
+/** Jenis penjualan sebaris dengan metode bayarnya; di layar sempit metodenya turun ke bawah. */
+@Composable
+private fun ShiftSalesTable(types: List<ShiftSalesTypeStat>) {
+    BoxWithConstraints {
+        val sideBySide = maxWidth >= 600.dp
+        Column {
+            if (sideBySide) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                    SalesHeading("Jenis Penjualan", Modifier.weight(1f))
+                    Spacer(Modifier.width(33.dp))
+                    SalesHeading("Metode Pembayaran", Modifier.weight(1f))
+                }
+            }
+            types.forEach { type ->
+                HorizontalDivider(color = PosColors.Line)
+                if (sideBySide) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            SalesLine(type.name, type.count, type.total, bold = true)
                         }
+                        Spacer(Modifier.width(16.dp))
+                        VerticalDivider(color = PosColors.Line)
+                        Spacer(Modifier.width(16.dp))
+                        PaymentLines(type.payments, Modifier.weight(1f).padding(vertical = 8.dp))
                     }
-                    val payments: @Composable (Modifier) -> Unit = { modifier ->
-                        SalesBreakdown("Metode Pembayaran", modifier) {
-                            summary.paymentStats.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
-                        }
-                    }
-                    if (maxWidth >= 600.dp) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            types(Modifier.weight(1f))
-                            payments(Modifier.weight(1f))
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            types(Modifier.fillMaxWidth())
-                            payments(Modifier.fillMaxWidth())
-                        }
+                } else {
+                    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SalesLine(type.name, type.count, type.total, bold = true)
+                        PaymentLines(type.payments, Modifier.padding(start = 16.dp))
                     }
                 }
             }
@@ -457,25 +475,24 @@ private fun ShiftSalesCard(summary: CloseShiftContextData) {
 }
 
 @Composable
-private fun SalesBreakdown(title: String, modifier: Modifier, lines: @Composable () -> Unit) {
-    Surface(
-        color = PosColors.SurfaceSoft,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, PosColors.Line),
-        modifier = modifier
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.labelSmall, color = PosColors.TextMuted, fontWeight = FontWeight.Bold)
-            lines()
-        }
+private fun SalesHeading(text: String, modifier: Modifier) {
+    Text(text, style = MaterialTheme.typography.labelSmall, color = PosColors.TextMuted, fontWeight = FontWeight.Bold, modifier = modifier)
+}
+
+@Composable
+private fun PaymentLines(payments: List<CloseShiftPaymentStat>, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        payments.forEach { SalesLine(it.name, it.count, it.total, bold = false) }
     }
 }
 
 @Composable
-private fun SalesLine(label: String, amount: Double) {
+private fun SalesLine(label: String, count: Int, amount: Double, bold: Boolean) {
+    val color = if (bold) PosColors.TextPrimary else PosColors.TextMuted
+    val weight = if (bold) FontWeight.Bold else FontWeight.Medium
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = PosColors.TextPrimary, modifier = Modifier.weight(1f))
-        Text(PosUiKit.formatRupiah(amount), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PosColors.TextPrimary)
+        Text("$label ($count trx)", fontSize = 13.sp, fontWeight = weight, color = color, modifier = Modifier.weight(1f))
+        Text(PosUiKit.formatRupiah(amount), fontSize = 13.sp, fontWeight = weight, color = color)
     }
 }
 

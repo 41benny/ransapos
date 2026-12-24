@@ -443,7 +443,7 @@ class NativePosApiTest extends TestCase
         $this->assertSame(50000.0, (float) CashSession::sole()->retained_balance);
     }
 
-    public function test_shift_summary_separates_online_sales_and_ignores_voids(): void
+    public function test_shift_summary_groups_payments_per_sales_type_and_ignores_voids(): void
     {
         // Produksi memakai kode huruf besar.
         SalesType::create(['code' => 'GO_FOOD', 'name' => 'Go-Food', 'is_active' => true, 'channel_type' => 'online']);
@@ -452,6 +452,7 @@ class NativePosApiTest extends TestCase
         $sessionId = $this->openShift($headers)->json('data.id');
         $product = $this->product();
         $goPay = PaymentMethod::create(['code' => 'GO_FOOD', 'name' => 'GoFood', 'is_active' => true]);
+        $qris = PaymentMethod::create(['code' => 'QRIS_BANK', 'name' => 'QRIS Bank', 'is_active' => true]);
         $sell = function (string $key, int $qty, array $extra = []) use ($headers, $sessionId, $product) {
             $payload = $this->salePayload($sessionId, $extra + [
                 'idempotency_key' => $key,
@@ -468,8 +469,18 @@ class NativePosApiTest extends TestCase
         $sell('ring-1', 1);
         $sell('ring-2', 3, $online('ring-2'));
         $void = $sell('ring-3', 2, $online('ring-3'));
+        // Bayar patungan: satu transaksi, dua metode.
+        $split = $this->salePayload($sessionId, [
+            'idempotency_key' => 'ring-4',
+            'items' => [['product_id' => $product->id, 'quantity' => 3, 'unit_price' => 18000]],
+        ]);
+        $cash = array_replace($split['payments'][0], ['amount' => 10000, 'tendered_amount' => 10000, 'change_amount' => 0]);
+        $split['payments'] = [$cash, array_replace($cash, [
+            'payment_method_id' => $qris->id, 'amount' => 44000, 'tendered_amount' => 44000,
+        ])];
+        $this->api('POST', '/sales', $split, $headers)->assertCreated();
         $this->api('GET', '/sessions/close-context', [], $headers)->assertOk()
-            ->assertJsonPath('data.session.total_sales', 108000);
+            ->assertJsonPath('data.session.total_sales', 162000);
         VoidToken::create([
             'token' => '777888', 'outlet_id' => $this->outlet->id, 'is_used' => false,
             'generated_by' => $this->cashier->id,
@@ -478,11 +489,16 @@ class NativePosApiTest extends TestCase
             ->assertOk();
 
         $this->api('GET', '/sessions/close-context', [], $headers)->assertOk()
-            ->assertJsonPath('data.session.total_sales', 72000)
-            ->assertJsonPath('data.transactions_count', 2)
+            ->assertJsonPath('data.session.total_sales', 126000)
+            ->assertJsonPath('data.transactions_count', 3)
             ->assertJsonPath('data.sales_type_stats', [
-                ['name' => 'Go-Food', 'is_online' => true, 'count' => 1, 'total' => 54000],
-                ['name' => 'Regular', 'is_online' => false, 'count' => 1, 'total' => 18000],
+                ['name' => 'Regular', 'is_online' => false, 'count' => 2, 'total' => 72000, 'payments' => [
+                    ['name' => 'QRIS Bank', 'count' => 1, 'total' => 44000],
+                    ['name' => 'Tunai', 'count' => 2, 'total' => 28000],
+                ]],
+                ['name' => 'Go-Food', 'is_online' => true, 'count' => 1, 'total' => 54000, 'payments' => [
+                    ['name' => 'GoFood', 'count' => 1, 'total' => 54000],
+                ]],
             ]);
     }
 
