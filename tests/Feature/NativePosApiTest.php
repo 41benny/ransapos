@@ -443,6 +443,48 @@ class NativePosApiTest extends TestCase
         $this->assertSame(50000.0, (float) CashSession::sole()->retained_balance);
     }
 
+    public function test_shift_summary_separates_online_sales_and_ignores_voids(): void
+    {
+        SalesType::create(['code' => 'gofood', 'name' => 'GoFood', 'is_active' => true, 'channel_type' => 'online']);
+        SalesType::flushCache();
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $product = $this->product();
+        $goPay = PaymentMethod::create(['code' => 'GO_FOOD', 'name' => 'GoFood', 'is_active' => true]);
+        $sell = function (string $key, int $qty, array $extra = []) use ($headers, $sessionId, $product) {
+            $payload = $this->salePayload($sessionId, $extra + [
+                'idempotency_key' => $key,
+                'items' => [['product_id' => $product->id, 'quantity' => $qty, 'unit_price' => 18000]],
+            ]);
+            $payload['payments'][0] = array_replace($payload['payments'][0], [
+                'amount' => 18000 * $qty, 'tendered_amount' => 18000 * $qty, 'change_amount' => 0,
+            ]);
+
+            return $this->api('POST', '/sales', $payload, $headers)->assertCreated();
+        };
+        $online = fn (string $key) => ['sales_type' => 'gofood', 'payments' => [['payment_method_id' => $goPay->id]]];
+
+        $sell('ring-1', 1);
+        $sell('ring-2', 3, $online('ring-2'));
+        $void = $sell('ring-3', 2, $online('ring-3'));
+        $this->api('GET', '/sessions/close-context', [], $headers)->assertOk()
+            ->assertJsonPath('data.session.total_sales', 108000);
+        VoidToken::create([
+            'token' => '777888', 'outlet_id' => $this->outlet->id, 'is_used' => false,
+            'generated_by' => $this->cashier->id,
+        ]);
+        $this->api('POST', '/sales/' . $void->json('data.sale_id') . '/void', ['reason' => 'salah input', 'token' => '777888'], $headers)
+            ->assertOk();
+
+        $this->api('GET', '/sessions/close-context', [], $headers)->assertOk()
+            ->assertJsonPath('data.session.total_sales', 72000)
+            ->assertJsonPath('data.transactions_count', 2)
+            ->assertJsonPath('data.sales_type_stats', [
+                ['name' => 'GoFood', 'is_online' => true, 'count' => 1, 'total' => 54000],
+                ['name' => 'Regular', 'is_online' => false, 'count' => 1, 'total' => 18000],
+            ]);
+    }
+
     public function test_cashier_cannot_change_the_chained_opening_balance(): void
     {
         $headers = $this->login();

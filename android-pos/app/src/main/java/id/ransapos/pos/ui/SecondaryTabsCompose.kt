@@ -3,6 +3,7 @@ package id.ransapos.pos.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.ransapos.pos.CloseShiftContextData
 import id.ransapos.pos.PosUiKit
 import java.util.Locale
 
@@ -326,6 +328,10 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
                 }
             }
 
+            state.shiftSummary?.takeIf { it.session.id == session.id }?.let { summary ->
+                item { ShiftSalesCard(summary) }
+            }
+
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -386,6 +392,97 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
                 }
             }
         }
+    }
+}
+
+/** Penjualan shift berjalan, supaya kasir tidak perlu membuka Tutup Shift untuk melihatnya. */
+@Composable
+private fun ShiftSalesCard(summary: CloseShiftContextData) {
+    val online = summary.salesTypeStats.filter { it.isOnline }
+    val counter = summary.salesTypeStats.filterNot { it.isOnline }
+
+    Surface(
+        color = PosColors.PureWhite,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, PosColors.Line),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Grand Total Penjualan", style = MaterialTheme.typography.titleMedium, color = PosColors.TextPrimary)
+                    Text(
+                        "${summary.transactionsCount} transaksi di shift ini",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PosColors.TextMuted
+                    )
+                }
+                Text(
+                    PosUiKit.formatRupiah(summary.session.totalSales),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PosColors.Brand
+                )
+            }
+
+            if (summary.transactionsCount > 0) {
+                Spacer(Modifier.height(12.dp))
+                BoxWithConstraints {
+                    val types: @Composable (Modifier) -> Unit = { modifier ->
+                        SalesBreakdown("Jenis Penjualan", modifier) {
+                            counter.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
+                            online.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
+                            SalesLine("Total Online (${online.sumOf { it.count }} trx)", online.sumOf { it.total }, highlight = true)
+                        }
+                    }
+                    val payments: @Composable (Modifier) -> Unit = { modifier ->
+                        SalesBreakdown("Metode Pembayaran", modifier) {
+                            summary.paymentStats.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
+                        }
+                    }
+                    if (maxWidth >= 600.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            types(Modifier.weight(1f))
+                            payments(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            types(Modifier.fillMaxWidth())
+                            payments(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SalesBreakdown(title: String, modifier: Modifier, lines: @Composable () -> Unit) {
+    Surface(
+        color = PosColors.SurfaceSoft,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, PosColors.Line),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.labelSmall, color = PosColors.TextMuted, fontWeight = FontWeight.Bold)
+            lines()
+        }
+    }
+}
+
+@Composable
+private fun SalesLine(label: String, amount: Double, highlight: Boolean = false) {
+    val color = if (highlight) PosColors.Brand else PosColors.TextPrimary
+    val weight = if (highlight) FontWeight.Bold else FontWeight.Medium
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, fontSize = 13.sp, fontWeight = weight, color = color, modifier = Modifier.weight(1f))
+        Text(PosUiKit.formatRupiah(amount), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
     }
 }
 

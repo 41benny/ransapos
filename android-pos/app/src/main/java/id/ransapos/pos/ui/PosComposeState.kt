@@ -45,6 +45,9 @@ class PosUiStateHolder {
     var serverUrl by mutableStateOf("")
 
     // Global overlays
+    /** Penjualan shift berjalan untuk tab Shift & Kas. */
+    var shiftSummary by mutableStateOf<CloseShiftContextData?>(null)
+
     var loadingVisible by mutableStateOf(false)
     var loadingLabel by mutableStateOf("Memuat...")
     var bannerVisible by mutableStateOf(false)

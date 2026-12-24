@@ -336,6 +336,7 @@ class MainActivity : ComponentActivity() {
         uiState.historyFailed = false
         uiState.historyLoading = false
         shiftLoaded = false
+        uiState.shiftSummary = null
         closeShiftContextData = null
         uiState.showCloseShiftModal = false
         packagingAdjustments = emptyList()
@@ -934,6 +935,7 @@ class MainActivity : ComponentActivity() {
                 return@runApi
             }
             shiftCloseContext = fetchedCloseCtx
+            uiState.shiftSummary = fetchedCloseCtx?.let { PosJsonParser.parseCloseShiftContext(it) }
             expensesData = fetchedExpenses
             val parsedSession = shiftCloseContext?.optJSONObject("session")?.let { PosJsonParser.parseSession(it) }
             if (parsedSession == null) {

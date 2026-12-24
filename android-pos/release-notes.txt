@@ -1,2 +1,1 @@
-Nama aplikasi menjadi Ganxie POS.
-Layar pembuka baru dengan logo Ganxie dan aura berputar.
+Shift & Kas menampilkan Grand Total, penjualan online, dan metode pembayaran tanpa harus tutup shift.

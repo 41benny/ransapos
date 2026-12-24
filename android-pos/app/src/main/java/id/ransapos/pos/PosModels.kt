@@ -157,6 +157,14 @@ data class CloseShiftPaymentStat(
     val total: Double
 )
 
+/** Penjualan shift per jenis: di kasir (Regular) atau aplikasi online (GoFood, dll). */
+data class ShiftSalesTypeStat(
+    val name: String,
+    val isOnline: Boolean,
+    val count: Int,
+    val total: Double
+)
+
 data class CloseShiftPendingClockOut(
     val id: Int,
     val userName: String,
@@ -194,6 +202,7 @@ data class CloseShiftContextData(
     val session: PosCashSession,
     val transactionsCount: Int,
     val paymentStats: List<CloseShiftPaymentStat>,
+    val salesTypeStats: List<ShiftSalesTypeStat>,
     val drawerEnabled: Boolean,
     val differenceTolerance: Double,
     val drawerExpenses: List<CloseShiftDrawerRow>,
@@ -762,6 +771,14 @@ object PosJsonParser {
                 total = s.optDouble("total", 0.0)
             )
         }
+        val salesTypeStats = obj.optJSONArray("sales_type_stats").toList { s ->
+            ShiftSalesTypeStat(
+                name = s.optString("name", "-"),
+                isOnline = s.optBoolean("is_online", false),
+                count = s.optInt("count", 0),
+                total = s.optDouble("total", 0.0)
+            )
+        }
         val drawerExpenses = obj.optJSONArray("drawer_expenses").toList { r ->
             CloseShiftDrawerRow(
                 id = r.optInt("id", 0),
@@ -821,6 +838,7 @@ object PosJsonParser {
             session = session,
             transactionsCount = obj.optInt("transactions_count", 0),
             paymentStats = paymentStats,
+            salesTypeStats = salesTypeStats,
             drawerEnabled = obj.optBoolean("drawer_enabled", fallbackDrawerEnabled),
             differenceTolerance = obj.optDouble("difference_tolerance", 0.0),
             drawerExpenses = drawerExpenses,

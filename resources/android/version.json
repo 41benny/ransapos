@@ -1,8 +1,8 @@
 {
-    "version_code": 4,
-    "version_name": "1.1.2",
+    "version_code": 5,
+    "version_name": "1.1.3",
     "application_id": "id.ransapos.pos",
-    "sha256": "5be640939dff6292cfe29802145c0ae93b14763dd24da96d071b0a2665360a79",
-    "size": 7682496,
-    "notes": "Nama aplikasi menjadi Ganxie POS.\nLayar pembuka baru dengan logo Ganxie dan aura berputar."
+    "sha256": "4ad16f3a17cd082831d1370c06b705939d4aa5850e0a848a39e8f3d68ecd2d0b",
+    "size": 7698875,
+    "notes": "Shift & Kas menampilkan Grand Total, penjualan online, dan metode pembayaran tanpa harus tutup shift."
 }

@@ -7,6 +7,7 @@ use App\Http\Requests\POS\OpenCashSessionRequest;
 use App\Models\CashSession;
 use App\Models\CashSessionExpense;
 use App\Models\PackagingAdjustment;
+use App\Models\SalesType;
 use App\Services\CashSessionService;
 use App\Services\PackagingService;
 use App\Services\PosDrawerExpenseService;
@@ -96,6 +97,15 @@ class ShiftController extends NativePosController
                 'count' => $payments->count(),
                 'total' => (float) $payments->sum('amount'),
             ])->values();
+        $salesTypeNames = SalesType::priceLevels();
+        $salesTypeStats = $session->sales
+            ->groupBy(fn ($sale) => strtolower(trim((string) $sale->sales_type)) ?: 'regular')
+            ->map(fn ($sales, $code) => [
+                'name' => (string) ($salesTypeNames[$code] ?? ucfirst(str_replace('_', ' ', $code))),
+                'is_online' => SalesType::isOnlineCode($code),
+                'count' => $sales->count(),
+                'total' => (float) $sales->sum('total_amount'),
+            ])->sortByDesc('total')->values();
         $transactions = $session->sales->count();
 
         $drawerEnabled = $this->drawer->isEnabled() && ! $session->isBackdateCorrection();
@@ -113,6 +123,7 @@ class ShiftController extends NativePosController
             'session' => $this->serializeSession($session),
             'transactions_count' => $transactions,
             'payment_stats' => $paymentStats,
+            'sales_type_stats' => $salesTypeStats,
             'drawer_enabled' => $drawerEnabled,
             'difference_tolerance' => $this->drawer->differenceTolerance(),
             'drawer_expenses' => $expenses->map(fn (CashSessionExpense $row) => $this->serializeDrawerRow(
