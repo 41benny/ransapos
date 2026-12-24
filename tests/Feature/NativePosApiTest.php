@@ -137,7 +137,7 @@ class NativePosApiTest extends TestCase
     public function test_every_protected_route_rejects_requests_without_device_or_login(): void
     {
         $headers = $this->login();
-        $public = ['bootstrap', 'device.pair', 'auth.login', 'auth.pin-login'];
+        $public = ['app-version', 'bootstrap', 'device.pair', 'auth.login', 'auth.pin-login'];
         $checked = 0;
 
         foreach (app('router')->getRoutes() as $route) {

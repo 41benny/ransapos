@@ -72,6 +72,12 @@ class MainActivity : ComponentActivity() {
     private var failedJobs: List<PrintJob> = emptyList()
     private var printing = false
 
+    // Pembaruan aplikasi
+    private var updateDialog: AlertDialog? = null
+    private var updateSnoozedUntil = 0L
+    private var updateAwaitingPermission: AppRelease? = null
+    private val updateTick = Runnable { checkForUpdate(manual = false) }
+
     // App & Auth State
     private var bootstrapData: BootstrapData? = null
     private var currentUser: PosUser? = null
@@ -146,6 +152,22 @@ class MainActivity : ComponentActivity() {
         warmupConfiguredPrinters()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val release = updateAwaitingPermission
+        updateAwaitingPermission = null
+        if (release != null && ApkUpdater.canInstall(this)) {
+            startUpdate(release)
+        } else {
+            checkForUpdate(manual = false)
+        }
+    }
+
+    override fun onPause() {
+        mainHandler.removeCallbacks(updateTick)
+        super.onPause()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Compose automatically recomposes layout & WindowInsets.safeDrawing on rotation.
@@ -154,6 +176,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
         printerDialog?.dismiss()
+        updateDialog?.dismiss()
         bluetoothPrinter.closeAll()
         networkExecutor.shutdown()
         printExecutor.shutdown()
@@ -1468,6 +1491,11 @@ class MainActivity : ComponentActivity() {
             loadBootstrap()
         })
 
+        container.addView(dialogActionButton("Cek Pembaruan Aplikasi (v${BuildConfig.VERSION_NAME})", 0xFFF3F4F6.toInt(), 0xFF111827.toInt()) {
+            printerDialog?.dismiss()
+            checkForUpdate(manual = true)
+        })
+
         container.addView(dialogActionButton("Pengaturan Server (Teknisi)", PosUiKit.COLOR_AMBER_SOFT, 0xFF92400E.toInt()) {
             showServerConfigDialog()
         })
@@ -1735,6 +1763,114 @@ class MainActivity : ComponentActivity() {
 
     private val hideBannerRunnable = Runnable {
         if (!printing && failedJobs.isEmpty()) uiState.bannerVisible = false
+    }
+
+    // ==================== PEMBARUAN APLIKASI ====================
+
+    /** Pemasangan menutup aplikasi, jadi jangan menawarkan saat ada pesanan, struk, atau tutup shift berjalan. */
+    private fun isBusyForUpdate(): Boolean =
+        cartItems.isNotEmpty() || printing || failedJobs.isNotEmpty() || pendingJobs != null ||
+            uiState.loadingVisible || uiState.showCloseShiftModal
+
+    /** Dicek saat aplikasi dibuka, lalu berkala selama layar kasir menyala. */
+    private fun checkForUpdate(manual: Boolean) {
+        mainHandler.removeCallbacks(updateTick)
+        mainHandler.postDelayed(updateTick, UPDATE_CHECK_INTERVAL_MS)
+        if (updateDialog?.isShowing == true) return
+        if (!manual && System.currentTimeMillis() < updateSnoozedUntil) return
+
+        if (manual) setLoading(true, "Memeriksa pembaruan...")
+        networkExecutor.execute {
+            val result = api.get("/app-version")
+            val update = AppRelease.parse(result.data)
+                ?.takeIf { it.isUpdateFor(BuildConfig.APPLICATION_ID, BuildConfig.VERSION_CODE) }
+            runOnUiThread {
+                if (manual) setLoading(false)
+                when {
+                    isFinishing || isDestroyed -> Unit
+                    update == null -> if (manual) {
+                        showToast(if (result.ok) "Aplikasi sudah versi terbaru." else result.errorMessage ?: "Gagal memeriksa pembaruan.")
+                    }
+                    isBusyForUpdate() -> if (manual) {
+                        showToast("Versi ${update.versionName} tersedia. Selesaikan pesanan dan cetakan dulu.")
+                    } else {
+                        mainHandler.removeCallbacks(updateTick)
+                        mainHandler.postDelayed(updateTick, if (uiState.loadingVisible) UPDATE_LOADING_RETRY_MS else UPDATE_BUSY_RETRY_MS)
+                    }
+                    updateDialog?.isShowing != true -> offerUpdate(update)
+                }
+            }
+        }
+    }
+
+    private fun offerUpdate(release: AppRelease) {
+        val message = buildString {
+            append("Versi ${release.versionName} (${release.sizeLabel}) siap dipasang. Versi di tablet ini: ${BuildConfig.VERSION_NAME}.")
+            if (release.notes.isNotEmpty()) append("\n\nYang baru:\n${release.notes}")
+            append("\n\nAplikasi akan tertutup sebentar. Data dan shift tetap aman.")
+        }
+        updateDialog = AlertDialog.Builder(this)
+            .setTitle("Pembaruan Ransa POS")
+            .setMessage(message)
+            .setPositiveButton("Perbarui Sekarang") { _, _ -> startUpdate(release) }
+            .setNegativeButton("Nanti") { _, _ -> snoozeUpdate() }
+            .setOnCancelListener { snoozeUpdate() }
+            .show()
+    }
+
+    private fun snoozeUpdate() {
+        updateSnoozedUntil = System.currentTimeMillis() + UPDATE_SNOOZE_MS
+    }
+
+    private fun startUpdate(release: AppRelease) {
+        if (isBusyForUpdate()) {
+            showToast("Selesaikan pesanan dan cetakan dulu.")
+            return
+        }
+        snoozeUpdate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApkUpdater.canInstall(this)) {
+            updateDialog = AlertDialog.Builder(this)
+                .setTitle("Izin Memasang Pembaruan")
+                .setMessage("Aktifkan \"Izinkan dari sumber ini\" untuk Ransa POS, lalu tekan kembali. Cukup sekali saja.")
+                .setPositiveButton("Buka Pengaturan") { _, _ ->
+                    updateAwaitingPermission = release
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        updateAwaitingPermission = null
+                        showToast("Buka Pengaturan Android, lalu izinkan Ransa POS memasang aplikasi.")
+                    }
+                }
+                .setNegativeButton("Nanti", null)
+                .show()
+            return
+        }
+
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val progress = AlertDialog.Builder(this)
+            .setTitle("Mengunduh Pembaruan")
+            .setMessage("Menyiapkan...")
+            .setCancelable(false)
+            .setNegativeButton("Batal") { _, _ -> cancelled.set(true) }
+            .show()
+        updateDialog = progress
+        networkExecutor.execute {
+            val error = try {
+                ApkUpdater.downloadAndInstall(applicationContext, storage.getServerUrl(), release, cancelled::get) { percent ->
+                    runOnUiThread { progress.setMessage("$percent% dari ${release.sizeLabel}") }
+                }
+                null
+            } catch (e: UpdateException) {
+                e.message
+            } catch (_: Exception) {
+                "Pembaruan gagal dipasang. Coba lagi."
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                progress.dismiss()
+                if (error != null && !cancelled.get()) showToast(error)
+            }
+        }
     }
 
     // ==================== COMPOSE STATE BRIDGE ====================
@@ -2164,6 +2300,10 @@ class MainActivity : ComponentActivity() {
         private const val REQUEST_BLUETOOTH_CONNECT = 1001
         private const val MIN_CROSS_OUTLET_SEARCH = 3
         private const val AUTO_HIDE_BANNER_DELAY_MS = 2500L
+        private const val UPDATE_CHECK_INTERVAL_MS = 30 * 60_000L
+        private const val UPDATE_BUSY_RETRY_MS = 2 * 60_000L
+        private const val UPDATE_LOADING_RETRY_MS = 5_000L
+        private const val UPDATE_SNOOZE_MS = 4 * 3_600_000L
 
         private const val TAB_CASHIER = 0
         private const val TAB_HISTORY = 2

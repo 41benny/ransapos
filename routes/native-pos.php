@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\POS\Native\AppReleaseController;
 use App\Http\Controllers\POS\Native\AttendanceController;
 use App\Http\Controllers\POS\Native\AuthController;
 use App\Http\Controllers\POS\Native\ExpenseController;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Route;
 | (lihat bootstrap/app.php). Tidak memakai sesi/cookie sama sekali.
 */
 
-// Sebelum login: hanya bootstrap, pairing, dan login.
+// Sebelum login: hanya info versi, bootstrap, pairing, dan login.
+Route::get('/app-version', [AppReleaseController::class, 'version'])->name('app-version');
 Route::get('/bootstrap', [AuthController::class, 'bootstrap'])->name('bootstrap');
 Route::post('/device/pair', [AuthController::class, 'pair'])->name('device.pair');
 Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login');

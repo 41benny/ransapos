@@ -53,6 +53,25 @@
                 </div>
             </div>
 
+            @if($androidRelease = \App\Support\AndroidRelease::current())
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex items-center justify-between flex-wrap gap-4">
+                        <div>
+                            <h4 class="text-sm font-semibold text-gray-900">Aplikasi Kasir Android ({{ $androidRelease->label() }})</h4>
+                            <p class="text-xs text-gray-500 mt-1">
+                                Buka <span class="font-mono text-gray-700 select-all">{{ route('pos.apk.download') }}</span> di browser tablet.
+                                Tablet yang sudah terpasang akan ditawari pembaruan otomatis.
+                            </p>
+                        </div>
+                        <a href="{{ route('pos.apk.download') }}"
+                            class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                            <i class="fas fa-download"></i>
+                            Unduh APK
+                        </a>
+                    </div>
+                </div>
+            @endif
+
             <div class="p-6 border-b border-gray-100">
                 <div class="flex items-center justify-between flex-wrap gap-4">
                     <div>

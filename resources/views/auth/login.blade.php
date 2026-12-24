@@ -300,6 +300,10 @@
         @if (Route::has('register'))
           <p class="foot">Belum punya akun? <a href="{{ route('register') }}">Daftar sekarang</a></p>
         @endif
+
+        @if ($androidRelease = \App\Support\AndroidRelease::current())
+          <p class="foot"><a href="{{ route('pos.apk.download') }}">Unduh aplikasi kasir Android</a> ({{ $androidRelease->label() }})</p>
+        @endif
       </div>
     </section>
   </div>

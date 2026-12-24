@@ -1,3 +1,6 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -21,8 +24,8 @@ android {
         applicationId = "id.ransapos.pos"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     buildFeatures {
@@ -81,4 +84,44 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // org.json bawaan Android hanya kerangka kosong di unit test.
     testImplementation("org.json:json:20240303")
+}
+
+/** Menaruh APK resmi beserta info versinya di folder yang dibagikan server (lihat App\Support\AndroidRelease). */
+tasks.register("publishRelease") {
+    group = "distribution"
+    description = "Bangun APK resmi dan siapkan untuk diunduh dari server."
+    dependsOn("testReleaseUnitTest", "assembleRelease")
+
+    val apk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val target = rootProject.file("../resources/android")
+    val notes = rootProject.file("release-notes.txt")
+    val code = android.defaultConfig.versionCode!!
+    val name = android.defaultConfig.versionName!!
+    val appId = android.defaultConfig.applicationId!!
+    val signed = keystorePropertiesFile.exists()
+    doLast {
+        check(signed) { "keystore.properties tidak ada: APK tanpa kunci resmi tidak bisa memperbarui tablet." }
+        val bytes = apk.get().asFile.readBytes()
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+        val info = File(target, "version.json")
+        if (info.exists()) {
+            val old = JsonSlurper().parse(info) as Map<*, *>
+            check(code > old["version_code"] as Int || sha256 == old["sha256"]) {
+                "Versi ${old["version_code"]} sudah dirilis. Naikkan versionCode dan versionName dulu."
+            }
+        }
+
+        target.mkdirs()
+        File(target, "ransa-pos.apk").writeBytes(bytes)
+        info.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(linkedMapOf(
+            "version_code" to code,
+            "version_name" to name,
+            "application_id" to appId,
+            "sha256" to sha256,
+            "size" to bytes.size,
+            "notes" to notes.readText().trim(),
+        ))) + "\n")
+        println("Rilis $name ($code) siap di ${target.canonicalPath}")
+    }
 }

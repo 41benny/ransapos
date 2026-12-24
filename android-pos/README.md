@@ -24,7 +24,16 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
 Versi resmi perlu kunci tanda tangan di `keystore.properties` (tidak ikut ke git). Simpan kunci itu baik-baik: tanpa kunci yang sama, aplikasi di tablet tidak bisa diperbarui dan harus dipasang ulang.
 
-Naikkan `versionCode` di `app/build.gradle.kts` setiap merilis versi baru.
+## Membagikan versi baru ke tablet
+
+APK dibagikan dari server sendiri. Pasang pertama kali lewat `https://ransapos.web.id/pos/apk` (tautannya juga ada di halaman login dan menu Perangkat POS). Setelah itu aplikasi mengecek versi baru saat dibuka dan setiap 30 menit, lalu menawarkan pembaruan. Tawaran ditahan selama ada pesanan, cetakan, atau tutup shift.
+
+1. Naikkan `versionCode` dan `versionName` di `app/build.gradle.kts`.
+2. Tulis perubahannya untuk kasir di `release-notes.txt`.
+3. Jalankan `.\gradlew.bat :app:publishRelease`. Hasilnya `ransa-pos.apk` dan `version.json` di `resources/android`.
+4. Commit kedua berkas itu, push, lalu `git pull` di server.
+
+Tablet hanya menerima APK yang sidik jarinya sama dengan `version.json` dan ditandatangani kunci yang sama. Versi uji tidak pernah diperbarui dari rilis resmi.
 
 ## Yang sengaja tidak ada
 

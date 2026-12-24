@@ -21,6 +21,7 @@ use App\Http\Controllers\POS\KitchenController;
 use App\Http\Controllers\POS\CashSessionController;
 use App\Http\Controllers\POS\DeviceController as PosDeviceController;
 use App\Http\Controllers\POS\PinLoginController as PosPinLoginController;
+use App\Http\Controllers\POS\Native\AppReleaseController;
 
 // Redirect root ke login
 Route::get('/', function () {
@@ -32,6 +33,8 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middl
 Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware('guest');
 Route::get('/pos/pin', [PosPinLoginController::class, 'show'])->name('pos.pin.show')->middleware(['guest', \App\Http\Middleware\NoCache::class]);
 Route::post('/pos/pin', [PosPinLoginController::class, 'login'])->name('pos.pin.login')->middleware('guest');
+// Unduh APK kasir. Tanpa sesi: diakses browser tablet maupun aplikasinya sendiri.
+Route::get('/pos/apk', [AppReleaseController::class, 'download'])->withoutMiddleware('web')->name('pos.apk.download');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
 // Arahkan user ke beranda yang benar sesuai role (anti-nyasar / anti-403 loop).
