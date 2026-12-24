@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Gerbang API POS native: perangkat DAN token login dicek di setiap request,
- * terlepas dari saklar "wajib perangkat" milik POS web.
+ * Gerbang API POS native: token perangkat DAN token login dicek di setiap
+ * request. Saklar "Kontrol Fitur Perangkat" hanya menentukan cara tablet
+ * mendapat token perangkatnya: lewat kode pairing, atau otomatis saat login.
  */
 class EnsureNativePosSession
 {
@@ -23,7 +24,9 @@ class EnsureNativePosSession
     {
         $device = $this->auth->resolveDevice($request)
             ?? throw new NativePosException(
-                'Perangkat belum terdaftar atau sudah dinonaktifkan. Minta kode pairing ke admin.',
+                $this->auth->pairingRequired()
+                    ? 'Perangkat belum terdaftar atau sudah dinonaktifkan. Minta kode pairing ke admin.'
+                    : 'Silakan login ulang dengan email dan password.',
                 401,
                 'device_invalid'
             );

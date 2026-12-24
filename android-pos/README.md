@@ -5,7 +5,7 @@ Aplikasi kasir tablet untuk Ransapos. Data dan aturan bisnis tetap di server; ap
 ## Sebelum dipakai
 
 1. Server harus sudah berisi API native dan migrasinya (`add_native_token_to_pos_device_user_logins`).
-2. Admin membuat kode pairing di menu Perangkat POS. Kode ini diisi sekali di tablet, bersama email dan password kasir.
+2. Kalau "Kontrol Fitur Perangkat" di menu Perangkat POS aktif, admin membuat kode pairing di sana. Kode ini diisi sekali di tablet, bersama email dan password kasir. Kalau nonaktif, kasir cukup login dengan email dan password.
 3. Printer Bluetooth dipasangkan dulu lewat Pengaturan Android, lalu dipilih di tombol Struk dalam aplikasi.
 
 ## Membuat APK

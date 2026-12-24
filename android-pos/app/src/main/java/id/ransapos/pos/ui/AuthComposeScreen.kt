@@ -198,6 +198,7 @@ private fun BrandAuthPanel(
     modifier: Modifier = Modifier
 ) {
     val dev = state.bootstrapData?.device
+    val pairingRequired = state.bootstrapData?.deviceEnforced == true
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center
@@ -235,8 +236,11 @@ private fun BrandAuthPanel(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
-                    if (dev != null) "Perangkat: ${dev.name} (${dev.outletName ?: "-"})"
-                    else "Tablet ini belum terdaftar. Minta kode pairing ke admin, lalu isi bersama email dan password.",
+                    when {
+                        dev != null -> "Perangkat: ${dev.name} (${dev.outletName ?: "-"})"
+                        pairingRequired -> "Tablet ini belum terdaftar. Minta kode pairing ke admin, lalu isi bersama email dan password."
+                        else -> "Masuk dengan email dan password kasir."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = PosColors.OnNavy.copy(alpha = 0.9f)
                 )
@@ -263,7 +267,7 @@ private fun BrandAuthPanel(
                 Spacer(Modifier.width(6.dp))
                 Text("Printer & Server", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
             }
-            OutlinedButton(
+            if (pairingRequired) OutlinedButton(
                 onClick = actions::onOpenDevicePairing,
                 border = BorderStroke(1.dp, PosColors.Gold.copy(alpha = 0.45f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = PosColors.Gold),
@@ -464,16 +468,18 @@ private fun AuthFormCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = pairingCode,
-                    onValueChange = { pairingCode = it },
-                    label = { Text("Kode Pairing (hanya untuk tablet baru)") },
-                    singleLine = true,
-                    colors = darkFieldColors,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (state.bootstrapData?.deviceEnforced == true) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = pairingCode,
+                        onValueChange = { pairingCode = it },
+                        label = { Text("Kode Pairing (hanya untuk tablet baru)") },
+                        singleLine = true,
+                        colors = darkFieldColors,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Spacer(Modifier.height(18.dp))
                 Button(
                     onClick = { actions.onSubmitEmailLogin(email.trim(), password, pairingCode.trim()) },

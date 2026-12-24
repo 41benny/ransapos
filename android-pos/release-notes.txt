@@ -1,1 +1,1 @@
-Aplikasi kini memberi tahu sendiri bila ada versi baru dan bisa diperbarui langsung dari tablet.
+Login cukup dengan email dan password bila kontrol perangkat dinonaktifkan admin.

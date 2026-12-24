@@ -1,8 +1,8 @@
 {
-    "version_code": 2,
-    "version_name": "1.1.0",
+    "version_code": 3,
+    "version_name": "1.1.1",
     "application_id": "id.ransapos.pos",
-    "sha256": "87a0af99d584d90ce46c8e15a27e9960be4646690ea870435b4d76bdaea506c5",
-    "size": 7682451,
-    "notes": "Aplikasi kini memberi tahu sendiri bila ada versi baru dan bisa diperbarui langsung dari tablet."
+    "sha256": "fa45fc51623b778decee8ad7b9aa721b9718a9ff05b7cf09442a9e6425d65742",
+    "size": 7682437,
+    "notes": "Login cukup dengan email dan password bila kontrol perangkat dinonaktifkan admin."
 }

@@ -161,6 +161,7 @@ class NativePosApiTest extends TestCase
 
     public function test_revoked_device_stops_immediately_and_cannot_re_register_itself(): void
     {
+        Setting::setValue('pos_device_enforce', true);
         $headers = $this->login();
         $sessionId = $this->openShift($headers)->assertCreated()->json('data.id');
 
@@ -329,12 +330,44 @@ class NativePosApiTest extends TestCase
         $this->assertSame($code, PosDevice::sole()->pairing_code);
     }
 
-    public function test_login_requires_pairing_even_when_web_enforcement_is_off(): void
+    public function test_login_requires_pairing_only_when_device_control_is_on(): void
     {
-        Setting::setValue('pos_device_enforce', false);
-        $this->api('POST', '/auth/login', ['email' => $this->cashier->email, 'password' => 'rahasia-tes'])
-            ->assertUnprocessable();
+        $attempt = fn (User $user, array $headers = [], string $password = 'rahasia-tes') => $this->api('POST', '/auth/login', [
+            'email' => $user->email, 'password' => $password, 'device_name' => 'Tablet Kasir',
+        ], $headers);
+        $bootstrap = fn (array $headers = []) => $this->api('GET', '/bootstrap', [], $headers)->assertOk();
+
+        Setting::setValue('pos_device_enforce', true);
+        $bootstrap()->assertJsonPath('data.device_enforced', true);
+        $attempt($this->cashier)->assertUnprocessable();
         $this->assertSame(0, PosDevice::count());
+
+        Setting::setValue('pos_device_enforce', false);
+        $bootstrap()->assertJsonPath('data.device_enforced', false);
+        $attempt($this->cashier, password: 'salah')->assertUnauthorized();
+        $this->assertSame(0, PosDevice::count());
+
+        $login = $attempt($this->cashier)->assertOk();
+        $headers = [
+            'X-Pos-Device-Token' => $login->json('data.device_token'),
+            'Authorization' => 'Bearer ' . $login->json('data.auth_token'),
+        ];
+        $this->openShift($headers)->assertCreated();
+
+        // Login lagi di tablet yang sama tidak menambah perangkat.
+        $again = $attempt($this->cashier, $headers)->assertOk()->assertJsonMissingPath('data.device_token');
+        $headers['Authorization'] = 'Bearer ' . $again->json('data.auth_token');
+        $this->assertSame(1, PosDevice::count());
+
+        // Kasir outlet lain boleh memakai tablet itu, dengan outlet miliknya sendiri.
+        $other = $this->user('kasir', Outlet::factory()->create(['is_active' => true]));
+        $attempt($other, $headers)->assertOk()->assertJsonPath('data.device.outlet_id', $other->outlet_id);
+        $this->api('GET', '/expenses', [], $headers)->assertOk();
+
+        // Begitu kontrol diaktifkan, tablet yang masuk tanpa kode harus pairing.
+        Setting::setValue('pos_device_enforce', true);
+        $this->api('GET', '/expenses', [], $headers)->assertUnauthorized()->assertJsonPath('code', 'device_invalid');
+        $attempt($this->cashier, $headers)->assertUnprocessable();
     }
 
     public function test_password_and_pin_guesses_are_limited(): void

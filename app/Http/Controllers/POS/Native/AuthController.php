@@ -26,7 +26,7 @@ class AuthController extends NativePosController
 
         $data = [
             'device' => $device ? $this->serializeDevice($device) : null,
-            'device_enforced' => true,
+            'device_enforced' => $this->auth->pairingRequired(),
             'pin_users' => $device ? $this->pinUsers($device) : [],
             'authenticated' => $user !== null,
             'user' => $user ? $this->serializeUser($user) : null,
@@ -106,8 +106,12 @@ class AuthController extends NativePosController
             );
         }
 
-        // Tidak ada pendaftaran otomatis: kalau ada, tablet yang dicabut admin
-        // cukup login ulang untuk mendapat akses lagi.
+        // Kontrol perangkat nonaktif: boleh dari tablet mana saja, sama seperti POS web.
+        $sameOutlet = $device && (int) $device->outlet_id === (int) $user->outlet_id;
+        if (! $sameOutlet && ! $this->auth->pairingRequired()) {
+            [$device, $deviceToken] = $this->auth->registerWithoutPairing($request, $user, $validated['device_name'] ?? null);
+        }
+
         if (! $device) {
             return $this->fail('Perangkat belum terdaftar. Masukkan kode pairing dari admin.');
         }
@@ -124,7 +128,9 @@ class AuthController extends NativePosController
         if (! $device) {
             return response()->json([
                 'success' => false,
-                'message' => 'Perangkat belum terdaftar atau sudah dinonaktifkan. Minta kode pairing ke admin.',
+                'message' => $this->auth->pairingRequired()
+                    ? 'Perangkat belum terdaftar atau sudah dinonaktifkan. Minta kode pairing ke admin.'
+                    : 'Silakan login dengan email dan password dulu.',
                 'code' => 'device_invalid',
             ], 401);
         }

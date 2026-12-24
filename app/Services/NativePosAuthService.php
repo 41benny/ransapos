@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\NativePosException;
 use App\Models\PosDevice;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,8 +14,9 @@ use Illuminate\Support\Str;
 /**
  * Identitas perangkat dan user untuk API POS native (aplikasi Android).
  *
- * Setiap request membawa dua rahasia: token perangkat (hasil pairing) dan token
- * login. Token login hanya berlaku di perangkat tempat ia diterbitkan.
+ * Setiap request membawa dua rahasia: token perangkat dan token login. Token
+ * login hanya berlaku di perangkat tempat ia diterbitkan. Kode pairing hanya
+ * wajib kalau admin mengaktifkan kontrol perangkat, sama seperti POS web.
  */
 class NativePosAuthService
 {
@@ -31,6 +33,12 @@ class NativePosAuthService
     /** Batas gabungan semua IP: kode pairing hanya 6 digit. */
     private const MAX_PAIR_FAILURES_GLOBAL = 50;
 
+    /** Saklar "Kontrol Fitur Perangkat" di Admin > Perangkat POS. */
+    public function pairingRequired(): bool
+    {
+        return Setting::getBool('pos_device_enforce', (bool) config('pos.device_enforce', false));
+    }
+
     public function resolveDevice(Request $request): ?PosDevice
     {
         // Hanya header. Cookie sengaja tidak dibaca karena API ini tanpa CSRF.
@@ -39,13 +47,43 @@ class NativePosAuthService
             return null;
         }
 
-        return PosDevice::query()
+        $device = PosDevice::query()
             ->with('outlet')
             ->where('token_hash', hash('sha256', $token))
             ->where('is_active', true)
             ->whereNotNull('paired_at')
             ->whereNull('revoked_at')
             ->first();
+
+        // Terdaftar otomatis saat kontrol nonaktif: begitu diaktifkan, wajib kode pairing.
+        if ($device && ($device->device_meta['auto_registered'] ?? false) && $this->pairingRequired()) {
+            return null;
+        }
+
+        return $device;
+    }
+
+    /**
+     * Daftarkan tablet tanpa kode, hanya saat kontrol perangkat nonaktif dan
+     * password user sudah benar.
+     *
+     * @return array{0: PosDevice, 1: string}
+     */
+    public function registerWithoutPairing(Request $request, User $user, ?string $deviceName): array
+    {
+        $token = Str::random(64);
+        $device = PosDevice::create([
+            'outlet_id' => $user->outlet_id,
+            'name' => trim((string) $deviceName) ?: 'Tablet Android POS',
+            'device_type' => 'kasir',
+            'token_hash' => hash('sha256', $token),
+            'device_meta' => $this->deviceMeta($request) + ['auto_registered' => true],
+            'paired_at' => now(),
+            'last_seen_at' => now(),
+            'is_active' => true,
+        ]);
+
+        return [$device->load('outlet'), $token];
     }
 
     /**
@@ -163,12 +201,7 @@ class NativePosAuthService
             $device->forceFill([
                 'name' => $device->name ?: (trim((string) $deviceName) ?: 'Tablet Android POS'),
                 'token_hash' => hash('sha256', $token),
-                'device_meta' => [
-                    'platform' => 'Android',
-                    'browser' => 'Aplikasi POS',
-                    'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),
-                    'ip' => (string) $request->ip(),
-                ],
+                'device_meta' => $this->deviceMeta($request),
                 'paired_at' => now(),
                 'last_seen_at' => now(),
                 'pairing_code' => null,
@@ -192,6 +225,16 @@ class NativePosAuthService
         RateLimiter::clear($key);
 
         return [$device->load('outlet'), $token];
+    }
+
+    private function deviceMeta(Request $request): array
+    {
+        return [
+            'platform' => 'Android',
+            'browser' => 'Aplikasi POS',
+            'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),
+            'ip' => (string) $request->ip(),
+        ];
     }
 
     /** Pembatas percobaan password/PIN: dihitung sebelum dicek, dihapus saat benar. */
