@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\POS\Native;
 
+use App\Exceptions\NativePosException;
 use App\Http\Controllers\POS\SaleController as WebSaleController;
-use App\Http\Requests\StoreSaleRequest;
+use App\Http\Requests\POS\NativeStoreSaleRequest;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SalesType;
 use App\Support\Printing\ThermalReceipt;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -22,13 +25,34 @@ class SaleController extends NativePosController
     {
     }
 
-    public function store(StoreSaleRequest $request): JsonResponse
+    public function store(NativeStoreSaleRequest $request): JsonResponse
     {
-        // Jaringan tablet bisa putus setelah transaksi tersimpan. Tanpa kunci
-        // ini, percobaan ulang akan mencatat penjualan dua kali.
-        if (blank($request->validated('idempotency_key'))) {
-            return $this->fail('Kunci transaksi (idempotency_key) wajib dikirim.');
+        $data = $request->validated();
+
+        // Dicek lebih dulu dari harga: transaksi yang sudah tersimpan tetap
+        // harus bisa dijawab walau harga produk berubah sesudahnya.
+        $saved = Sale::query()
+            ->with(['items', 'payments'])
+            ->where('idempotency_key', $data['idempotency_key'])
+            ->where('outlet_id', $request->user()->outlet_id)
+            ->where('cash_session_id', $data['cash_session_id'])
+            ->first();
+        if ($saved) {
+            return $this->isSameOrder($saved, $data)
+                ? $this->saleResponse($saved, 'Transaksi sudah tersimpan')
+                : response()->json([
+                    'success' => false,
+                    'code' => 'order_already_saved',
+                    'message' => "Pesanan sebelumnya sudah tersimpan sebagai {$saved->invoice_number}, tetapi isinya berbeda dengan keranjang sekarang.",
+                    'data' => [
+                        'sale_id' => $saved->id,
+                        'invoice_number' => $saved->invoice_number,
+                        'total_amount' => (float) $saved->total_amount,
+                    ],
+                ], 409);
         }
+
+        $this->rejectOutdatedPrices($data, (int) $request->user()->outlet_id);
 
         $response = $this->web->store($request);
         $payload = $response->getData(true);
@@ -39,15 +63,11 @@ class SaleController extends NativePosController
             );
         }
 
-        $sale = Sale::findOrFail($payload['data']['sale_id']);
-
-        return $this->ok([
-            'sale_id' => $sale->id,
-            'invoice_number' => $sale->invoice_number,
-            'total_amount' => (float) $sale->total_amount,
-            'customer_escpos_base64' => $this->receipt($sale),
-            'kitchen_escpos_base64' => null,
-        ], $payload['message'], $response->getStatusCode());
+        return $this->saleResponse(
+            Sale::findOrFail($payload['data']['sale_id']),
+            $payload['message'],
+            $response->getStatusCode()
+        );
     }
 
     public function authorizeManualDiscount(Request $request): JsonResponse
@@ -74,7 +94,6 @@ class SaleController extends NativePosController
             'sale_id' => $sale->id,
             'invoice_number' => $sale->invoice_number,
             'customer_base64' => ThermalReceipt::buildBase64($sale),
-            'kitchen_base64' => null,
         ]);
     }
 
@@ -195,6 +214,73 @@ class SaleController extends NativePosController
                 'amount' => (float) $payment->amount,
             ])->values(),
         ];
+    }
+
+    private function saleResponse(Sale $sale, string $message, int $status = 200): JsonResponse
+    {
+        return $this->ok([
+            'sale_id' => $sale->id,
+            'invoice_number' => $sale->invoice_number,
+            'customer_name' => $sale->customer?->name ?? $sale->customer_name,
+            'total_amount' => (float) $sale->total_amount,
+            'customer_escpos_base64' => $this->receipt($sale) ?? '',
+        ], $message, $status);
+    }
+
+    /** Kunci yang sama hanya boleh dijawab "tersimpan" untuk isi pesanan yang sama. */
+    private function isSameOrder(Sale $sale, array $data): bool
+    {
+        $items = fn ($rows) => collect($rows)->map(fn ($row) => sprintf(
+            '%d|%.2f|%.2f', $row['product_id'], $row['quantity'], $row['unit_price']
+        ))->sort()->values()->all();
+        $payments = fn ($rows) => collect($rows)->map(fn ($row) => sprintf(
+            '%d|%.2f', $row['payment_method_id'], $row['amount']
+        ))->sort()->values()->all();
+
+        $sentPayments = $data['payments'] ?? [[
+            'payment_method_id' => $data['payment_method_id'] ?? 0,
+            'amount' => $data['payment_amount'] ?? 0,
+        ]];
+
+        return $items($sale->items) === $items($data['items'])
+            && $payments($sale->payments) === $payments($sentPayments);
+    }
+
+    /**
+     * Daftar harga di tablet bisa tertinggal dari admin. Kanal online dikecualikan
+     * karena harganya memang boleh diketik manual, sama seperti di web.
+     */
+    private function rejectOutdatedPrices(array $data, int $outletId): void
+    {
+        $salesType = trim((string) ($data['sales_type'] ?? '')) ?: 'regular';
+        if (SalesType::isOnlineCode($salesType)) {
+            return;
+        }
+
+        $products = Product::whereIn('id', array_column($data['items'], 'product_id'))->get()->keyBy('id');
+        $changed = [];
+        foreach ($data['items'] as $item) {
+            $product = $products[$item['product_id']];
+            // Urutan cadangan ini sama dengan daftar harga di layar kasir.
+            $price = $product->getPriceByLevelAndOutlet($salesType, $outletId);
+            if ($price <= 0) {
+                $price = $product->getPriceByLevelAndOutlet('regular', $outletId);
+            }
+            if ($price <= 0) {
+                $price = (float) $product->selling_price;
+            }
+            if (abs($price - (float) $item['unit_price']) >= 0.01) {
+                $changed[] = $product->name;
+            }
+        }
+
+        if ($changed !== []) {
+            throw new NativePosException(
+                'Harga sudah berubah: ' . implode(', ', array_unique($changed)) . '. Periksa total terbaru lalu bayar lagi.',
+                422,
+                'price_changed'
+            );
+        }
     }
 
     private function ownsSale(Request $request, Sale $sale): bool

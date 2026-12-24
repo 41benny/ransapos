@@ -59,7 +59,7 @@ class NativePosCatalogService
         return $data + $this->openingData($user, $outletId, $activeSession);
     }
 
-    /** Kebutuhan form buka shift; kosong kalau shift sudah berjalan. */
+    /** Kebutuhan form buka shift. Daftar packaging juga dipakai menu adjustment. */
     private function openingData(User $user, int $outletId, ?CashSession $activeSession): array
     {
         $suggested = ! $activeSession && $this->drawer->isEnabled()
@@ -72,9 +72,8 @@ class NativePosCatalogService
             'can_override_opening' => $suggested === null
                 || $user->hasPermission('pos.session.override_opening')
                 || $user->hasRole(['admin', 'manager', 'superadmin']),
-            'packaging_items' => $activeSession
-                ? []
-                : $this->packaging->activeItems()->map(fn ($item) => $item->only(['id', 'name', 'unit']))->values(),
+            'packaging_items' => $this->packaging->activeItems()
+                ->map(fn ($item) => $item->only(['id', 'name', 'unit']))->values(),
             'packaging_defaults' => (object) ($activeSession ? [] : $this->packaging->openingDefaults($outletId)),
         ];
     }

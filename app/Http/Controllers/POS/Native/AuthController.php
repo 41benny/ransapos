@@ -172,9 +172,9 @@ class AuthController extends NativePosController
 
     private function loggedIn(PosDevice $device, User $user, ?string $deviceToken = null): JsonResponse
     {
-        return $this->ok([
+        // device_token hanya dikirim saat baru pairing; aplikasi menyimpan yang lama.
+        return $this->ok(array_filter(['device_token' => $deviceToken]) + [
             'auth_token' => $this->auth->issueToken($device, $user),
-            'device_token' => $deviceToken,
             'device' => $this->serializeDevice($device),
             'user' => $this->serializeUser($user),
             'features' => $this->features(),

@@ -485,6 +485,59 @@ class NativePosApiTest extends TestCase
         $this->assertSame(0, Sale::count());
     }
 
+    public function test_free_discounts_from_the_app_are_ignored(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $payload = $this->salePayload($sessionId, ['discount_type' => 'fixed', 'discount_value' => 10000]);
+        $payload['items'][0]['discount_amount'] = 5000;
+
+        $this->api('POST', '/sales', $payload, $headers)->assertCreated()->assertJsonPath('data.total_amount', 36000);
+        $this->assertSame(0.0, (float) Sale::sole()->items()->sum('discount_amount'));
+    }
+
+    public function test_outdated_or_edited_prices_are_rejected_except_on_online_channels(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $payload = $this->salePayload($sessionId);
+        Product::sole()->update(['selling_price' => 20000]);
+
+        $this->api('POST', '/sales', $payload, $headers)->assertUnprocessable()
+            ->assertJsonPath('code', 'price_changed');
+        $this->assertSame(0, Sale::count());
+
+        // Kanal online memang boleh harga manual, sama seperti kasir web.
+        SalesType::create(['code' => 'gofood', 'name' => 'GoFood', 'channel_type' => 'online', 'is_active' => true]);
+        $this->api('POST', '/sales', ['sales_type' => 'gofood'] + $payload, $headers)->assertCreated()
+            ->assertJsonPath('data.total_amount', 36000);
+    }
+
+    public function test_retry_answers_the_saved_sale_but_never_hides_a_changed_order(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $payload = $this->salePayload($sessionId);
+        $sale = $this->api('POST', '/sales', $payload, $headers)->assertCreated();
+
+        // Harga naik setelah tersimpan: kiriman ulang yang sama tetap berhasil.
+        Product::sole()->update(['selling_price' => 20000]);
+        $this->api('POST', '/sales', $payload, $headers)->assertOk()
+            ->assertJsonPath('data.sale_id', $sale->json('data.sale_id'))
+            ->assertJsonPath('data.total_amount', 36000);
+
+        $moreItems = $payload;
+        $moreItems['items'][0]['quantity'] = 3;
+        $otherMethod = $payload;
+        $otherMethod['payments'][0]['payment_method_id'] = PaymentMethod::create(['code' => 'QRIS', 'name' => 'QRIS', 'is_active' => true])->id;
+        foreach ([$moreItems, $otherMethod] as $changed) {
+            $this->api('POST', '/sales', $changed, $headers)->assertStatus(409)
+                ->assertJsonPath('code', 'order_already_saved')
+                ->assertJsonPath('data.invoice_number', $sale->json('data.invoice_number'));
+        }
+        $this->assertSame(1, Sale::count());
+    }
+
     public function test_void_needs_a_token_and_other_outlets_cannot_touch_the_sale(): void
     {
         $headers = $this->login();
