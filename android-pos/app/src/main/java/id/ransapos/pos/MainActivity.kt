@@ -21,6 +21,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -226,8 +227,15 @@ class MainActivity : ComponentActivity() {
     // ==================== BOOTSTRAP & AUTH ====================
 
     private fun loadBootstrap() {
+        val splashUntil = if (uiState.screenMode == PosScreenMode.LOADING_INIT) {
+            SystemClock.elapsedRealtime() + SPLASH_MIN_MS
+        } else 0L
         runApi("Menghubungkan ke server...", {
-            api.get("/bootstrap")
+            api.get("/bootstrap").also {
+                // Tanpa ini layar pembuka hanya berkedip saat internet cepat.
+                val remaining = splashUntil - SystemClock.elapsedRealtime()
+                if (remaining > 0) SystemClock.sleep(remaining)
+            }
         }) { result ->
             if (!result.ok || result.data == null) {
                 renderConnectionErrorScreen(result.errorMessage ?: "Gagal terhubung ke server.")
@@ -1683,7 +1691,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun testJob(role: String): PrintJob {
-        val bytes = "\u001B@\u001Ba\u0001RANSA POS\nTES PRINTER\n\u001Ba\u0000\n\n\n".toByteArray(Charsets.US_ASCII)
+        val bytes = "\u001B@\u001Ba\u0001GANXIE POS\nTES PRINTER\n\u001Ba\u0000\n\n\n".toByteArray(Charsets.US_ASCII)
         return PrintJob(role, "TEST-$role", bytes)
     }
 
@@ -1810,7 +1818,7 @@ class MainActivity : ComponentActivity() {
             append("\n\nAplikasi akan tertutup sebentar. Data dan shift tetap aman.")
         }
         updateDialog = AlertDialog.Builder(this)
-            .setTitle("Pembaruan Ransa POS")
+            .setTitle("Pembaruan Ganxie POS")
             .setMessage(message)
             .setPositiveButton("Perbarui Sekarang") { _, _ -> startUpdate(release) }
             .setNegativeButton("Nanti") { _, _ -> snoozeUpdate() }
@@ -1831,14 +1839,14 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ApkUpdater.canInstall(this)) {
             updateDialog = AlertDialog.Builder(this)
                 .setTitle("Izin Memasang Pembaruan")
-                .setMessage("Aktifkan \"Izinkan dari sumber ini\" untuk Ransa POS, lalu tekan kembali. Cukup sekali saja.")
+                .setMessage("Aktifkan \"Izinkan dari sumber ini\" untuk Ganxie POS, lalu tekan kembali. Cukup sekali saja.")
                 .setPositiveButton("Buka Pengaturan") { _, _ ->
                     updateAwaitingPermission = release
                     try {
                         startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                     } catch (_: android.content.ActivityNotFoundException) {
                         updateAwaitingPermission = null
-                        showToast("Buka Pengaturan Android, lalu izinkan Ransa POS memasang aplikasi.")
+                        showToast("Buka Pengaturan Android, lalu izinkan Ganxie POS memasang aplikasi.")
                     }
                 }
                 .setNegativeButton("Nanti", null)
@@ -2303,6 +2311,7 @@ class MainActivity : ComponentActivity() {
         private const val UPDATE_CHECK_INTERVAL_MS = 30 * 60_000L
         private const val UPDATE_BUSY_RETRY_MS = 2 * 60_000L
         private const val UPDATE_LOADING_RETRY_MS = 5_000L
+        private const val SPLASH_MIN_MS = 1_500L
         private const val UPDATE_SNOOZE_MS = 4 * 3_600_000L
 
         private const val TAB_CASHIER = 0

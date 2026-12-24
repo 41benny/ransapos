@@ -1,4 +1,4 @@
-# Ransa POS untuk Android
+# Ganxie POS untuk Android
 
 Aplikasi kasir tablet untuk Ransapos. Data dan aturan bisnis tetap di server; aplikasi memakai API `pos/native-api` (lihat `routes/native-pos.php`).
 
@@ -19,8 +19,8 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
 | Versi | Perintah | Nama di tablet | Server |
 |---|---|---|---|
-| Uji | `assembleDebug` | Ransa POS (Uji) | Boleh HTTP, untuk server lokal |
-| Resmi | `assembleRelease` | Ransa POS | Hanya HTTPS |
+| Uji | `assembleDebug` | Ganxie POS (Uji) | Boleh HTTP, untuk server lokal |
+| Resmi | `assembleRelease` | Ganxie POS | Hanya HTTPS |
 
 Versi resmi perlu kunci tanda tangan di `keystore.properties` (tidak ikut ke git). Simpan kunci itu baik-baik: tanpa kunci yang sama, aplikasi di tablet tidak bisa diperbarui dan harus dipasang ulang.
 

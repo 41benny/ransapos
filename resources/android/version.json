@@ -1,8 +1,8 @@
 {
-    "version_code": 3,
-    "version_name": "1.1.1",
+    "version_code": 4,
+    "version_name": "1.1.2",
     "application_id": "id.ransapos.pos",
-    "sha256": "fa45fc51623b778decee8ad7b9aa721b9718a9ff05b7cf09442a9e6425d65742",
-    "size": 7682437,
-    "notes": "Login cukup dengan email dan password bila kontrol perangkat dinonaktifkan admin."
+    "sha256": "5be640939dff6292cfe29802145c0ae93b14763dd24da96d071b0a2665360a79",
+    "size": 7682496,
+    "notes": "Nama aplikasi menjadi Ganxie POS.\nLayar pembuka baru dengan logo Ganxie dan aura berputar."
 }

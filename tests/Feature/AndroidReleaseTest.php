@@ -51,7 +51,7 @@ class AndroidReleaseTest extends TestCase
             $release['version_code'], $release['version_name'], $release['application_id'], $release['download_path'], $release['notes'],
         ]);
 
-        $download = $this->get($release['download_path'])->assertOk()->assertDownload('RansaPOS-1.4.0.apk')
+        $download = $this->get($release['download_path'])->assertOk()->assertDownload('GanxiePOS-1.4.0.apk')
             ->assertHeader('Content-Type', 'application/vnd.android.package-archive');
         $this->assertSame($release['sha256'], hash_file('sha256', $download->baseResponse->getFile()->getPathname()));
         $this->assertSame([], $download->headers->getCookies());

@@ -6,7 +6,7 @@
         <item name="android:statusBarColor">#0B2A3C</item>
         <item name="android:navigationBarColor">#0B2A3C</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowBackground">#0B2A3C</item>
+        <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:alertDialogTheme">@style/PosAlertDialogTheme</item>
         <item name="android:dialogTheme">@style/PosAlertDialogTheme</item>
     </style>

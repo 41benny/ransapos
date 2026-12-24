@@ -1,1 +1,2 @@
-Login cukup dengan email dan password bila kontrol perangkat dinonaktifkan admin.
+Nama aplikasi menjadi Ganxie POS.
+Layar pembuka baru dengan logo Ganxie dan aura berputar.

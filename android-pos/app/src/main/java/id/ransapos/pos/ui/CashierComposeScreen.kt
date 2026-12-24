@@ -85,7 +85,7 @@ fun PosTopNavigationBar(
     state: PosUiStateHolder,
     actions: PosUiActions
 ) {
-    val outletLabel = state.catalog?.outlet?.name ?: state.currentUser?.outletName ?: "Ransa POS"
+    val outletLabel = state.catalog?.outlet?.name ?: state.currentUser?.outletName ?: "Ganxie POS"
     val session = state.catalog?.activeSession
     val shiftText = if (session != null) {
         "${state.currentUser?.name ?: "Kasir"} • ${session.sessionNumber}"

@@ -20,7 +20,7 @@ class AppReleaseController extends NativePosController
         $release = AndroidRelease::current();
         abort_unless($release !== null, 404, 'APK belum tersedia.');
 
-        return response()->download($release->path, "RansaPOS-{$release->versionName}.apk", [
+        return response()->download($release->path, "GanxiePOS-{$release->versionName}.apk", [
             'Content-Type' => 'application/vnd.android.package-archive',
             // Tanpa cache: nama tautan tetap sama untuk semua versi.
             'Cache-Control' => 'no-store',

@@ -82,7 +82,7 @@ fun ConnectionErrorScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Ransa POS",
+                    "Ganxie POS",
                     style = MaterialTheme.typography.headlineMedium,
                     color = PosColors.OnNavy
                 )
@@ -216,7 +216,7 @@ private fun BrandAuthPanel(
         }
         Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
         Text(
-            "Ransa POS",
+            "Ganxie POS",
             style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (compact) 24.sp else 30.sp),
             color = PosColors.OnNavy
         )

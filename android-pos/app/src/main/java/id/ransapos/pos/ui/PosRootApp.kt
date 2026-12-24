@@ -36,6 +36,11 @@ fun PosRootApp(
     actions: PosUiActions
 ) {
     RansaPosTheme {
+        // Memenuhi seluruh layar, termasuk di belakang bilah sistem.
+        if (state.screenMode == PosScreenMode.LOADING_INIT) {
+            SplashComposeScreen(label = state.loadingLabel)
+            return@RansaPosTheme
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -43,15 +48,7 @@ fun PosRootApp(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             when (state.screenMode) {
-                PosScreenMode.LOADING_INIT -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = PosColors.Gold)
-                            Spacer(Modifier.height(12.dp))
-                            Text("Menyiapkan Ransa POS...", color = PosColors.OnNavy)
-                        }
-                    }
-                }
+                PosScreenMode.LOADING_INIT -> Unit // Ditangani SplashComposeScreen di atas.
                 PosScreenMode.CONNECTION_ERROR -> {
                     ConnectionErrorScreen(
                         message = state.connectionErrorMessage,

@@ -17,7 +17,7 @@ class ApkInstallReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                 return
             }
-            PackageInstaller.STATUS_SUCCESS -> "Ransa POS berhasil diperbarui. Silakan buka kembali."
+            PackageInstaller.STATUS_SUCCESS -> "Ganxie POS berhasil diperbarui. Silakan buka kembali."
             PackageInstaller.STATUS_FAILURE_ABORTED -> return
             PackageInstaller.STATUS_FAILURE_STORAGE -> "Memori tablet penuh. Kosongkan sebagian, lalu coba lagi."
             PackageInstaller.STATUS_FAILURE_BLOCKED -> "Pemasangan diblokir oleh pengaturan tablet."
