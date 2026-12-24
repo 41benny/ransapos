@@ -873,6 +873,17 @@ class MainActivity : ComponentActivity() {
 
     // ==================== TAB 4: SHIFT & DRAWER EXPENSES ====================
 
+    private fun printShiftReport(path: String) {
+        runApi("Menyiapkan laporan shift...", { api.get(path) }) { res ->
+            val slip = res.data?.stringOrNull("escpos_base64")
+            if (!res.ok || slip == null) {
+                showToast(res.errorMessage ?: "Gagal menyiapkan laporan shift.")
+                return@runApi
+            }
+            printReceipt(slip, "shift-${res.data?.optInt("session_id")}")
+        }
+    }
+
     private fun fetchShiftData() {
         var fetchedCloseCtx: JSONObject? = null
         var fetchedExpenses: JSONObject? = null
@@ -2000,6 +2011,8 @@ class MainActivity : ComponentActivity() {
 
         override fun onRefreshShift() { fetchShiftData() }
         override fun onOpenShiftDialog() { showOpenShiftDialog() }
+        override fun onPrintInterimShift(sessionId: Int) { printShiftReport("/sessions/$sessionId/escpos") }
+        override fun onPrintLastShift() { printShiftReport("/sessions/last-closed/escpos") }
         override fun onCloseShiftDialog() {
             openCloseShiftModal()
         }
@@ -2121,6 +2134,10 @@ class MainActivity : ComponentActivity() {
             packagingAdjustments = emptyList()
             catalog = catalog?.copy(activeSession = null)
             showToast(res.message ?: "Shift berhasil ditutup.")
+            // Tanpa printer, cukup dilewati: bisa dicetak nanti lewat "Cetak Laporan Shift Terakhir".
+            res.data?.stringOrNull("escpos_base64")?.let {
+                printReceipt(it, "shift-$sessionId", promptIfPrinterMissing = false)
+            }
             fetchShiftData()
         }
     }

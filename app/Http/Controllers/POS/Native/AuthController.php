@@ -191,14 +191,14 @@ class AuthController extends NativePosController
             + ['active_session' => $session ? $this->serializeSession($session) : null];
     }
 
-    /** Fitur yang belum ada di Ransapos, supaya aplikasi menyembunyikannya. */
+    /** Fitur yang tersedia di Ransapos, supaya aplikasi menyembunyikan sisanya. */
     private function features(): array
     {
         return [
             'open_bills' => false,
             'kitchen_print' => false,
             'order_checklist' => false,
-            'shift_escpos' => false,
+            'shift_escpos' => true,
         ];
     }
 

@@ -171,6 +171,8 @@ interface PosUiActions {
     // Shift & Drawer
     fun onRefreshShift()
     fun onOpenShiftDialog()
+    fun onPrintInterimShift(sessionId: Int)
+    fun onPrintLastShift()
     fun onCloseShiftDialog()
     fun onDismissCloseShiftModal()
     fun onSubmitCloseShift(

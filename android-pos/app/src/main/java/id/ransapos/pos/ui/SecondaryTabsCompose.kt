@@ -237,6 +237,10 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.height(48.dp)
                         ) { Text("Buka Shift Kasir Sekarang", fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = actions::onPrintLastShift, shape = RoundedCornerShape(12.dp)) {
+                            Text("Cetak Laporan Shift Terakhir", fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -306,6 +310,11 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { actions.onPrintInterimShift(session.id) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) { Text("Cetak Sementara", fontSize = 12.sp) }
                             Button(
                                 onClick = actions::onCloseShiftDialog,
                                 colors = ButtonDefaults.buttonColors(containerColor = PosColors.Crimson, contentColor = Color.White),

@@ -26,6 +26,8 @@ Route::middleware(['pos.native', SubstituteBindings::class])->group(function () 
 
     Route::post('/sessions/open', [ShiftController::class, 'open'])->name('sessions.open');
     Route::get('/sessions/close-context', [ShiftController::class, 'closeContext'])->name('sessions.close-context');
+    Route::get('/sessions/last-closed/escpos', [ShiftController::class, 'lastClosedEscpos'])->name('sessions.last-closed.escpos');
+    Route::get('/sessions/{cashSession}/escpos', [ShiftController::class, 'escpos'])->name('sessions.escpos');
     Route::post('/sessions/{cashSession}/close', [ShiftController::class, 'close'])->name('sessions.close');
 
     Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');

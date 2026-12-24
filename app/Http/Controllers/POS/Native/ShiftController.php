@@ -11,8 +11,10 @@ use App\Services\CashSessionService;
 use App\Services\PackagingService;
 use App\Services\PosDrawerExpenseService;
 use App\Services\ShiftAttendanceService;
+use App\Services\ShiftReportService;
 use Exception;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +25,7 @@ class ShiftController extends NativePosController
         private readonly PackagingService $packaging,
         private readonly PosDrawerExpenseService $drawer,
         private readonly ShiftAttendanceService $shiftAttendance,
+        private readonly ShiftReportService $report,
     ) {
     }
 
@@ -175,10 +178,53 @@ class ShiftController extends NativePosController
             number_format(abs($difference), 0, ',', '.')
         );
 
+        // Shift sudah tertutup; gagal menyiapkan cetakan tidak boleh terbaca sebagai gagal tutup.
+        $slip = rescue(fn () => $this->report->escposBase64($session, $user->name));
+
         return $this->ok(
-            ['session' => $this->serializeSession($session), 'escpos_base64' => null],
+            ['session' => $this->serializeSession($session), 'escpos_base64' => $slip],
             "Shift berhasil ditutup!{$suffix}"
         );
+    }
+
+    /** Shift mana pun di outlet kasir ini, sama dengan aturan cetak di web. */
+    public function escpos(Request $request, CashSession $cashSession): JsonResponse
+    {
+        if ((int) $cashSession->outlet_id !== (int) $request->user()->outlet_id) {
+            return $this->fail('Shift tidak ditemukan di outlet ini.', 404);
+        }
+
+        return $this->slip($request, $cashSession);
+    }
+
+    /** Cetak ulang setelah shift ditutup, misalnya karena kertas habis. */
+    public function lastClosedEscpos(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $session = CashSession::query()
+            ->where('user_id', $user->id)
+            ->where('outlet_id', $user->outlet_id)
+            ->where('status', 'closed')
+            ->where(fn ($query) => $query
+                ->whereNull('session_type')
+                ->orWhere('session_type', '!=', 'backdate_correction'))
+            ->orderByDesc('closed_at')
+            ->orderByDesc('id')
+            ->first();
+
+        return $session
+            ? $this->slip($request, $session)
+            : $this->fail('Belum ada shift yang ditutup.', 404);
+    }
+
+    private function slip(Request $request, CashSession $session): JsonResponse
+    {
+        return $this->ok([
+            'session_id' => $session->id,
+            'session_number' => $session->session_number,
+            'is_final' => $session->status === 'closed',
+            'escpos_base64' => $this->report->escposBase64($session, $request->user()->name),
+        ]);
     }
 
     /** @return int jumlah item "Penerimaan Pagi" yang menunggu approval */

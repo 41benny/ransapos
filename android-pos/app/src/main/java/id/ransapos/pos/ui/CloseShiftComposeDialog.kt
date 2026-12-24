@@ -151,6 +151,13 @@ fun CloseShiftComposeDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        OutlinedButton(
+                            onClick = { actions.onPrintInterimShift(session.id) },
+                            border = BorderStroke(1.dp, PosColors.OnNavy.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) { Text("Cetak Sementara", fontSize = 11.sp, color = PosColors.OnNavy) }
+                        Spacer(Modifier.width(8.dp))
                         Button(
                             onClick = attemptCloseShift,
                             enabled = canSubmitClose,

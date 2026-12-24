@@ -156,7 +156,7 @@ class NativePosApiTest extends TestCase
             $checked++;
         }
 
-        $this->assertSame(20, $checked);
+        $this->assertSame(22, $checked);
     }
 
     public function test_revoked_device_stops_immediately_and_cannot_re_register_itself(): void
@@ -592,6 +592,95 @@ class NativePosApiTest extends TestCase
 
         $this->api('POST', "/expenses/{$id}/void", ['void_reason' => 'salah catat'], $headers)->assertOk();
         $this->api('GET', '/expenses', [], $headers)->assertJsonPath('data.on_hand', 100000);
+    }
+
+    /** Teks slip tanpa perintah printer. */
+    private function slipText(TestResponse $response): string
+    {
+        $raw = base64_decode((string) $response->json('data.escpos_base64'));
+
+        return preg_replace('/\x1B@|\x1B[atE].|\x1D!./s', '', $raw);
+    }
+
+    private function assertSlipRow(string $label, string $value, string $text): void
+    {
+        $this->assertMatchesRegularExpression('/^' . preg_quote($label, '/') . ' +' . preg_quote($value, '/') . '$/m', $text);
+    }
+
+    public function test_interim_shift_slip_is_labelled_and_has_no_closing_figures(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $this->api('POST', '/sales', $this->salePayload($sessionId), $headers)->assertCreated();
+        $this->api('POST', '/expenses', [
+            'coa_account_id' => $this->api('GET', '/expenses', [], $headers)->json('data.coa_accounts.0.id'),
+            'recipient_name' => 'Warung', 'description' => 'Es batu', 'amount' => 20000,
+            'payment_source' => CashSessionExpense::SOURCE_DRAWER, 'idempotency_key' => 'exp-slip',
+        ], $headers)->assertCreated();
+
+        $response = $this->api('GET', "/sessions/{$sessionId}/escpos", [], $headers)
+            ->assertOk()->assertJsonPath('data.is_final', false);
+        $text = $this->slipText($response);
+
+        $this->assertStringContainsString('SHIFT BELUM DITUTUP', $text);
+        $this->assertStringContainsString('BUKAN BUKTI SETORAN', $text);
+        $this->assertSlipRow('Total Transaksi', '1', $text);
+        $this->assertSlipRow('Tunai x1', '36.000', $text);
+        $this->assertSlipRow('Modal Awal', '100.000', $text);
+        $this->assertSlipRow('Pengeluaran Tunai', '-20.000', $text);
+        $this->assertSlipRow('Kas Seharusnya', '116.000', $text);
+        foreach (['Kas Aktual', 'Selisih', 'Modal Disisakan', 'SETORAN  '] as $label) {
+            $this->assertStringNotContainsString($label, $text);
+        }
+        foreach (explode("\n", $text) as $line) {
+            $this->assertLessThanOrEqual(32, strlen($line), $line);
+        }
+    }
+
+    public function test_closing_returns_the_final_slip_and_it_can_be_reprinted(): void
+    {
+        $headers = $this->login();
+        $this->api('GET', '/sessions/last-closed/escpos', [], $headers)->assertNotFound();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $this->api('POST', '/sales', $this->salePayload($sessionId), $headers)->assertCreated();
+
+        $closed = $this->api('POST', "/sessions/{$sessionId}/close", ['actual_balance' => 135000, 'retained_balance' => 50000, 'notes' => 'Kurang seribu'], $headers)->assertOk();
+        $reprint = $this->api('GET', '/sessions/last-closed/escpos', [], $headers)->assertOk()
+            ->assertJsonPath('data.session_id', $sessionId)->assertJsonPath('data.is_final', true);
+
+        foreach ([$closed, $reprint] as $response) {
+            $text = $this->slipText($response);
+            $this->assertStringNotContainsString('SEMENTARA', $text);
+            $this->assertSlipRow('Kas Seharusnya', '136.000', $text);
+            $this->assertSlipRow('Kas Aktual', '135.000', $text);
+            $this->assertSlipRow('Selisih', '-1.000', $text);
+            $this->assertSlipRow('Modal Disisakan', '50.000', $text);
+            $this->assertSlipRow('SETORAN', '85.000', $text);
+        }
+    }
+
+    public function test_shift_slip_is_limited_to_the_cashiers_outlet(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $other = $this->login($this->user('kasir', Outlet::factory()->create(['is_active' => true])), '555222');
+
+        $this->api('GET', "/sessions/{$sessionId}/escpos", [], $other)->assertNotFound();
+        $this->api('POST', "/sessions/{$sessionId}/close", ['actual_balance' => 100000], $headers)->assertOk();
+        // Shift orang lain tidak pernah muncul sebagai "shift terakhir".
+        $this->api('GET', '/sessions/last-closed/escpos', [], $other)->assertNotFound();
+    }
+
+    public function test_web_shift_print_still_shows_the_same_totals(): void
+    {
+        $headers = $this->login();
+        $sessionId = $this->openShift($headers)->json('data.id');
+        $this->api('POST', '/sales', $this->salePayload($sessionId), $headers)->assertCreated();
+
+        $html = view('pos.sessions.print', ['session' => $session = CashSession::findOrFail($sessionId)]
+            + $this->actingAs($this->cashier)->app->make(\App\Services\ShiftReportService::class)->stats($session))->render();
+        $this->assertStringContainsString('Es Teh', $html);
+        $this->assertStringContainsString('36.000', $html);
     }
 
     public function test_errors_are_json_even_without_an_accept_header(): void
