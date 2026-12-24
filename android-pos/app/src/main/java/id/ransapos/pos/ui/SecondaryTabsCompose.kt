@@ -398,9 +398,6 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
 /** Penjualan shift berjalan, supaya kasir tidak perlu membuka Tutup Shift untuk melihatnya. */
 @Composable
 private fun ShiftSalesCard(summary: CloseShiftContextData) {
-    val online = summary.salesTypeStats.filter { it.isOnline }
-    val counter = summary.salesTypeStats.filterNot { it.isOnline }
-
     Surface(
         color = PosColors.PureWhite,
         shape = RoundedCornerShape(16.dp),
@@ -434,9 +431,7 @@ private fun ShiftSalesCard(summary: CloseShiftContextData) {
                 BoxWithConstraints {
                     val types: @Composable (Modifier) -> Unit = { modifier ->
                         SalesBreakdown("Jenis Penjualan", modifier) {
-                            counter.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
-                            online.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
-                            SalesLine("Total Online (${online.sumOf { it.count }} trx)", online.sumOf { it.total }, highlight = true)
+                            summary.salesTypeStats.forEach { SalesLine("${it.name} (${it.count} trx)", it.total) }
                         }
                     }
                     val payments: @Composable (Modifier) -> Unit = { modifier ->
@@ -477,12 +472,10 @@ private fun SalesBreakdown(title: String, modifier: Modifier, lines: @Composable
 }
 
 @Composable
-private fun SalesLine(label: String, amount: Double, highlight: Boolean = false) {
-    val color = if (highlight) PosColors.Brand else PosColors.TextPrimary
-    val weight = if (highlight) FontWeight.Bold else FontWeight.Medium
+private fun SalesLine(label: String, amount: Double) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, fontSize = 13.sp, fontWeight = weight, color = color, modifier = Modifier.weight(1f))
-        Text(PosUiKit.formatRupiah(amount), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = PosColors.TextPrimary, modifier = Modifier.weight(1f))
+        Text(PosUiKit.formatRupiah(amount), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PosColors.TextPrimary)
     }
 }
 

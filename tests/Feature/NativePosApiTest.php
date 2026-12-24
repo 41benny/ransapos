@@ -445,7 +445,8 @@ class NativePosApiTest extends TestCase
 
     public function test_shift_summary_separates_online_sales_and_ignores_voids(): void
     {
-        SalesType::create(['code' => 'gofood', 'name' => 'GoFood', 'is_active' => true, 'channel_type' => 'online']);
+        // Produksi memakai kode huruf besar.
+        SalesType::create(['code' => 'GO_FOOD', 'name' => 'Go-Food', 'is_active' => true, 'channel_type' => 'online']);
         SalesType::flushCache();
         $headers = $this->login();
         $sessionId = $this->openShift($headers)->json('data.id');
@@ -462,7 +463,7 @@ class NativePosApiTest extends TestCase
 
             return $this->api('POST', '/sales', $payload, $headers)->assertCreated();
         };
-        $online = fn (string $key) => ['sales_type' => 'gofood', 'payments' => [['payment_method_id' => $goPay->id]]];
+        $online = fn (string $key) => ['sales_type' => 'GO_FOOD', 'payments' => [['payment_method_id' => $goPay->id]]];
 
         $sell('ring-1', 1);
         $sell('ring-2', 3, $online('ring-2'));
@@ -480,7 +481,7 @@ class NativePosApiTest extends TestCase
             ->assertJsonPath('data.session.total_sales', 72000)
             ->assertJsonPath('data.transactions_count', 2)
             ->assertJsonPath('data.sales_type_stats', [
-                ['name' => 'GoFood', 'is_online' => true, 'count' => 1, 'total' => 54000],
+                ['name' => 'Go-Food', 'is_online' => true, 'count' => 1, 'total' => 54000],
                 ['name' => 'Regular', 'is_online' => false, 'count' => 1, 'total' => 18000],
             ]);
     }

@@ -160,7 +160,6 @@ data class CloseShiftPaymentStat(
 /** Penjualan shift per jenis: di kasir (Regular) atau aplikasi online (GoFood, dll). */
 data class ShiftSalesTypeStat(
     val name: String,
-    val isOnline: Boolean,
     val count: Int,
     val total: Double
 )
@@ -774,7 +773,6 @@ object PosJsonParser {
         val salesTypeStats = obj.optJSONArray("sales_type_stats").toList { s ->
             ShiftSalesTypeStat(
                 name = s.optString("name", "-"),
-                isOnline = s.optBoolean("is_online", false),
                 count = s.optInt("count", 0),
                 total = s.optDouble("total", 0.0)
             )

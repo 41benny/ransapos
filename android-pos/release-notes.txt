@@ -1,1 +1,1 @@
-Shift & Kas menampilkan Grand Total, penjualan online, dan metode pembayaran tanpa harus tutup shift.
+Rincian penjualan di Shift & Kas lebih ringkas: baris Total Online dihapus.

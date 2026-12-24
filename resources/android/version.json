@@ -1,8 +1,8 @@
 {
-    "version_code": 5,
-    "version_name": "1.1.3",
+    "version_code": 6,
+    "version_name": "1.1.4",
     "application_id": "id.ransapos.pos",
-    "sha256": "4ad16f3a17cd082831d1370c06b705939d4aa5850e0a848a39e8f3d68ecd2d0b",
-    "size": 7698875,
-    "notes": "Shift & Kas menampilkan Grand Total, penjualan online, dan metode pembayaran tanpa harus tutup shift."
+    "sha256": "07abb1a55af0b5e0e3e615f066003267a4952c79e2c22663b690a51c74b311d3",
+    "size": 7682484,
+    "notes": "Rincian penjualan di Shift & Kas lebih ringkas: baris Total Online dihapus."
 }

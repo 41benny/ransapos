@@ -97,12 +97,14 @@ class ShiftController extends NativePosController
                 'count' => $payments->count(),
                 'total' => (float) $payments->sum('amount'),
             ])->values();
-        $salesTypeNames = SalesType::priceLevels();
+        // Kode bisa huruf besar (GO_FOOD) atau kecil (gofood), tergantung data outlet.
+        $salesTypes = SalesType::query()->get()->keyBy(fn (SalesType $type) => strtolower($type->code));
         $salesTypeStats = $session->sales
             ->groupBy(fn ($sale) => strtolower(trim((string) $sale->sales_type)) ?: 'regular')
             ->map(fn ($sales, $code) => [
-                'name' => (string) ($salesTypeNames[$code] ?? ucfirst(str_replace('_', ' ', $code))),
-                'is_online' => SalesType::isOnlineCode($code),
+                'name' => (string) ($salesTypes->get($code)?->name ?? ucfirst(str_replace('_', ' ', $code))),
+                // Hanya dibaca aplikasi 1.1.3 (baris Total Online).
+                'is_online' => (bool) $salesTypes->get($code)?->isOnline(),
                 'count' => $sales->count(),
                 'total' => (float) $sales->sum('total_amount'),
             ])->sortByDesc('total')->values();
