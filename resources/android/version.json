@@ -1,8 +1,8 @@
 {
-    "version_code": 7,
-    "version_name": "1.1.5",
+    "version_code": 8,
+    "version_name": "1.1.6",
     "application_id": "id.ransapos.pos",
-    "sha256": "86aa10cefed45f387195afa7e5b0310bb5dc73aebdd2dbd047e70f23a27b9629",
-    "size": 7698874,
-    "notes": "Shift & Kas: jenis penjualan sekarang sejajar dengan metode pembayarannya."
+    "sha256": "5f05f2f4921cf7927db0b4a60471301151b0779bf7d5f12af2c624c8a37b1681",
+    "size": 7698871,
+    "notes": "Tombol Catat Pengeluaran Kios tidak lagi terpotong di layar HP."
 }

@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -337,18 +340,21 @@ fun ShiftComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
             }
 
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Di layar sempit teks boleh dua baris; kedua tombol tetap sama tinggi.
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = actions::onAddCashExpense,
                         colors = ButtonDefaults.buttonColors(containerColor = PosColors.Navy, contentColor = PosColors.OnNavy),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) { Text("+ Catat Pengeluaran Kios", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp).fillMaxHeight()
+                    ) { Text("+ Catat Pengeluaran Kios", fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
                     OutlinedButton(
                         onClick = actions::onAddCashIn,
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f).height(44.dp)
-                    ) { Text("+ Kas Masuk Laci", fontSize = 12.sp) }
+                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp).fillMaxHeight()
+                    ) { Text("+ Kas Masuk Laci", fontSize = 12.sp, textAlign = TextAlign.Center) }
                 }
             }
 

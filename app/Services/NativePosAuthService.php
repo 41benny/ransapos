@@ -157,7 +157,7 @@ class NativePosAuthService
             ->where('user_id', $user->id)
             ->update(['native_token_hash' => null, 'native_token_expires_at' => null, 'updated_at' => now()]);
 
-        if ($user->hasRole(self::SINGLE_DEVICE_ROLES) && $this->isActiveDevice($user, $device)) {
+        if ($user->hasRole(self::SINGLE_DEVICE_ROLES) && (int) $user->active_pos_device_id === (int) $device->id) {
             $user->forceFill(['active_pos_device_id' => null])->save();
         }
     }
@@ -271,9 +271,14 @@ class NativePosAuthService
             && $user->outlet?->is_active;
     }
 
+    /**
+     * Satu akun kasir satu perangkat hanya berlaku saat kontrol perangkat aktif.
+     * Selain itu login di tablet lain tidak boleh mengeluarkan tablet ini.
+     */
     private function isActiveDevice(User $user, PosDevice $device): bool
     {
         return ! $user->hasRole(self::SINGLE_DEVICE_ROLES)
+            || ! $this->pairingRequired()
             || (int) $user->active_pos_device_id === (int) $device->id;
     }
 

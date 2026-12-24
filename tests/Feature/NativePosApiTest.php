@@ -193,13 +193,29 @@ class NativePosApiTest extends TestCase
             ->assertUnauthorized()->assertJsonPath('code', 'session_invalid');
     }
 
-    public function test_cashier_login_on_a_new_device_ends_the_old_one(): void
+    public function test_cashier_login_on_a_new_device_ends_the_old_one_when_device_control_is_on(): void
     {
+        Setting::setValue('pos_device_enforce', true);
         $old = $this->login();
         $new = $this->login(code: '555222');
 
         $this->api('GET', '/expenses', [], $old)->assertUnauthorized();
         $this->api('GET', '/expenses', [], $new)->assertOk();
+    }
+
+    public function test_cashier_may_stay_logged_in_on_several_devices_when_device_control_is_off(): void
+    {
+        Setting::setValue('pos_device_enforce', false);
+        $first = $this->login();
+        $second = $this->login(code: '555222');
+
+        $this->api('GET', '/bootstrap', [], $first)->assertOk()->assertJsonPath('data.authenticated', true);
+        $this->api('GET', '/expenses', [], $second)->assertOk();
+
+        // Keluar hanya berlaku di perangkat yang menekan Keluar.
+        $this->api('POST', '/auth/logout', [], $second)->assertOk();
+        $this->api('GET', '/expenses', [], $second)->assertUnauthorized();
+        $this->api('GET', '/expenses', [], $first)->assertOk();
     }
 
     public function test_web_session_and_device_cookie_are_never_accepted(): void
