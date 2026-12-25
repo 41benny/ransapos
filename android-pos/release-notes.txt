@@ -1,1 +1,1 @@
-Tombol Catat Pengeluaran Kios tidak lagi terpotong di layar HP.
+Absensi: mengetik nama langsung mencari juga karyawan dari outlet lain.

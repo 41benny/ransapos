@@ -535,21 +535,26 @@ fun AttendanceComposeTab(state: PosUiStateHolder, actions: PosUiActions) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        if (q.length >= 3 && !state.crossOutletSearched) {
+        if (state.crossOutletFailed) {
             OutlinedButton(
                 onClick = actions::onSearchOtherOutlets,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(46.dp)
-            ) { Text("Cari \"${state.attendanceSearchQuery.trim()}\" di outlet lain", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { Text("Outlet lain gagal dicari. Ketuk untuk coba lagi", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Spacer(Modifier.height(12.dp))
         }
         if (shown.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (state.crossOutletSearched) "Tidak ditemukan, termasuk di outlet lain."
-                    else if (q.length >= 3) "Tidak ada yang cocok di outlet ini."
-                    else "Tidak ada karyawan yang cocok. Ketik minimal 3 huruf untuk mencari di outlet lain.",
-                    color = PosColors.TextMuted
+                    when {
+                        state.crossOutletFailed -> "Tidak ada yang cocok di outlet ini."
+                        state.crossOutletSearched ->
+                            "Tidak ditemukan di semua outlet. Minta admin memastikan akunnya aktif dan sudah punya PIN absensi."
+                        q.length >= 3 -> "Mencari di outlet lain..."
+                        else -> "Tidak ada karyawan yang cocok. Ketik minimal 3 huruf untuk mencari di outlet lain."
+                    },
+                    color = PosColors.TextMuted,
+                    textAlign = TextAlign.Center
                 )
             }
         } else {

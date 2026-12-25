@@ -119,6 +119,7 @@ class PosUiStateHolder {
     var attendanceSearchQuery by mutableStateOf("")
     var crossOutletEmployees by mutableStateOf<List<AttendanceEmployee>>(emptyList())
     var crossOutletSearched by mutableStateOf(false)
+    var crossOutletFailed by mutableStateOf(false)
 }
 
 interface PosUiActions {

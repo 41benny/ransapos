@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private var historyDateTo = todayIso()
     private var historySearchQuery = ""
     private var historyGeneration = 0L
+    private val searchCrossOutlet = Runnable { searchOtherOutlets() }
     private val searchHistory = Runnable { if (activeTab == TAB_HISTORY) fetchSalesHistory() }
     private var historySummary = SalesHistorySummary(0, 0, 0.0, 0.0)
     private var historySales: List<SaleHistoryItem> = emptyList()
@@ -140,6 +141,7 @@ class MainActivity : ComponentActivity() {
     private var attendanceSearchQuery = ""
     private var crossOutletEmployees: List<AttendanceEmployee> = emptyList()
     private var crossOutletSearched = false
+    private var crossOutletFailed = false
     private var attendanceLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -343,6 +345,8 @@ class MainActivity : ComponentActivity() {
         packagingAdjustmentItems = emptyList()
         packagingAdjustmentsError = null
         attendanceLoaded = false
+        attendanceSearchQuery = ""
+        restartCrossOutletSearch(0)
         applyDefaultSalesType()
         renderMainPosScreen()
     }
@@ -1289,27 +1293,35 @@ class MainActivity : ComponentActivity() {
             val (emps, shifts) = PosJsonParser.parseAttendance(res.data!!)
             attendanceEmployees = emps
             attendanceShifts = shifts
-            crossOutletEmployees = emptyList()
-            crossOutletSearched = false
+            restartCrossOutletSearch(0)
             renderMainPosScreen()
         }
     }
 
-    /** Kasir rolling dari outlet lain: harus dicari, tidak ditampilkan otomatis. */
+    /** Seperti di web: begitu nama diketik, outlet lain ikut dicari tanpa menekan tombol. */
+    private fun restartCrossOutletSearch(delayMs: Long) {
+        mainHandler.removeCallbacks(searchCrossOutlet)
+        crossOutletEmployees = emptyList()
+        crossOutletSearched = false
+        crossOutletFailed = false
+        if (attendanceSearchQuery.trim().length >= MIN_CROSS_OUTLET_SEARCH) {
+            mainHandler.postDelayed(searchCrossOutlet, delayMs)
+        }
+    }
+
+    /** Kasir rolling dari outlet lain: harus dicari, tidak ditampilkan semua. */
     private fun searchOtherOutlets() {
         val keyword = attendanceSearchQuery.trim()
-        if (keyword.length < MIN_CROSS_OUTLET_SEARCH) {
-            showToast("Ketik minimal $MIN_CROSS_OUTLET_SEARCH huruf nama karyawan.")
-            return
-        }
-        runApi("Mencari di outlet lain...", {
+        if (currentUser == null || keyword.length < MIN_CROSS_OUTLET_SEARCH) return
+        runApi(null, {
             api.get("/attendance/search?q=${Uri.encode(keyword)}")
         }) { res ->
+            if (keyword != attendanceSearchQuery.trim()) return@runApi
             if (!res.ok || res.data == null) {
-                showToast(res.errorMessage ?: "Pencarian gagal.")
+                crossOutletFailed = true
+                syncUiState()
                 return@runApi
             }
-            if (keyword != attendanceSearchQuery.trim()) return@runApi
             crossOutletEmployees = PosJsonParser.parseAttendance(res.data!!).first
             crossOutletSearched = true
             syncUiState()
@@ -1931,6 +1943,7 @@ class MainActivity : ComponentActivity() {
         uiState.attendanceSearchQuery = attendanceSearchQuery
         uiState.crossOutletEmployees = crossOutletEmployees
         uiState.crossOutletSearched = crossOutletSearched
+        uiState.crossOutletFailed = crossOutletFailed
     }
 
     private fun showOpenShiftDialog() {
@@ -2208,11 +2221,13 @@ class MainActivity : ComponentActivity() {
         override fun onRefreshAttendance() { fetchAttendanceData() }
         override fun onAttendanceSearch(query: String) {
             attendanceSearchQuery = query
-            crossOutletEmployees = emptyList()
-            crossOutletSearched = false
+            restartCrossOutletSearch(400)
             syncUiState()
         }
-        override fun onSearchOtherOutlets() { searchOtherOutlets() }
+        override fun onSearchOtherOutlets() {
+            restartCrossOutletSearch(0)
+            syncUiState()
+        }
         override fun onClockIn(emp: AttendanceEmployee) { showAttendanceActionDialog(emp) }
         override fun onClockOut(emp: AttendanceEmployee) { showAttendanceActionDialog(emp) }
 

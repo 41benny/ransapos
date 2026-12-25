@@ -1,8 +1,8 @@
 {
-    "version_code": 8,
-    "version_name": "1.1.6",
+    "version_code": 9,
+    "version_name": "1.1.7",
     "application_id": "id.ransapos.pos",
-    "sha256": "5f05f2f4921cf7927db0b4a60471301151b0779bf7d5f12af2c624c8a37b1681",
-    "size": 7698871,
-    "notes": "Tombol Catat Pengeluaran Kios tidak lagi terpotong di layar HP."
+    "sha256": "35c663f433d2ae8997d63870a8fd670c67b189fcd11c74d37e9a92db1cdfda02",
+    "size": 7698872,
+    "notes": "Absensi: mengetik nama langsung mencari juga karyawan dari outlet lain."
 }
